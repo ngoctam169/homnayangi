@@ -495,11 +495,11 @@
     </div>
   </main>
 
-  <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if(event.target===this) closeModal()">
     <div class="modal-dialog">
       <div class="modal-header">
         <strong id="modalTitle" style="font-size:16.5px;line-height:1.35;">Chi tiết quán ăn</strong>
-        <button class="modal-close" onclick="closeModal()">✕</button>
+        <button class="modal-close" aria-label="Đóng cửa sổ" onclick="closeModal()">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
     </div>
@@ -544,6 +544,75 @@
     };
 
     const FALLBACK_THUMB = "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=80";
+    const DETAIL_BUCKET_CACHE = new Map();
+    let activeModalReqId = 0;
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(value, fallback = FALLBACK_THUMB) {
+      const s = String(value || "").trim();
+      if (/^https?:\/\//i.test(s)) return s;
+      return fallback;
+    }
+
+    function getCategoryFallbackImg(categoryKey) {
+      return CATEGORY_FALLBACK_IMG[categoryKey] || FALLBACK_THUMB;
+    }
+
+    function handleImgError(img, categoryKey) {
+      if (!img) return;
+      img.onerror = null;
+      const fallback = getCategoryFallbackImg(categoryKey);
+      img.src = img.src === fallback ? FALLBACK_THUMB : fallback;
+    }
+
+    async function loadRestaurantDetail(r) {
+      if (!r || r._detailsLoaded) return r;
+      if (Array.isArray(r.reviews) && Array.isArray(r.menu)) {
+        r._detailsLoaded = true;
+        return r;
+      }
+      const bucket = r.detailBucket;
+      if (!bucket) {
+        r._detailsLoaded = true;
+        return r;
+      }
+      let bucketPromise = DETAIL_BUCKET_CACHE.get(bucket);
+      if (!bucketPromise) {
+        bucketPromise = fetch(`details/${encodeURIComponent(bucket)}.json`)
+          .then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .catch(err => {
+            DETAIL_BUCKET_CACHE.delete(bucket);
+            throw err;
+          });
+        DETAIL_BUCKET_CACHE.set(bucket, bucketPromise);
+      }
+      const data = await bucketPromise;
+      const entry = data && data.items ? data.items[r.id] : null;
+      if (entry) {
+        const revPool = Array.isArray(data.reviews) ? data.reviews : [];
+        const menuPool = Array.isArray(data.menus) ? data.menus : [];
+        r.reviews = (entry.r || []).map(idx => revPool[idx]).filter(Boolean);
+        r.menu = (entry.m || []).map(idx => menuPool[idx]).filter(Boolean);
+        r.highlights = Array.isArray(entry.h) ? entry.h : [];
+        if (entry.ms) r.menuSource = entry.ms;
+        r._goods = r.reviews.filter(rv => rv.type === "good");
+        r._bads = r.reviews.filter(rv => rv.type === "bad");
+        r._detailRevCount = r._goods.length + r._bads.length;
+      }
+      r._detailsLoaded = true;
+      return r;
+    }
 
     function formatShortPrice(priceRange) {
       if (!priceRange) return "";
@@ -641,7 +710,7 @@
 
 
     function matchesVietnameseWords(hay, query) {
-      const escaped = (query || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\    function initPrecomputedData() {");
+      const escaped = (query || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       if (!escaped) return true;
       try {
         const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu");
@@ -797,22 +866,31 @@
           r._mapsQuery = r._cleanMapAddr;
         }
 
-        r._dishesHtml = (r.signatureDishes || []).slice(0, 2).map(d => `<span class="dish-pill">${d}</span>`).join("");
+        r._dishesHtml = (r.signatureDishes || []).slice(0, 2).map(d => `<span class="dish-pill">${escapeHtml(d)}</span>`).join("");
 
-        const revs = r.reviews || [];
-        const goods = [];
-        const bads = [];
-        for (let j = 0; j < revs.length; j++) {
-          if (revs[j].type === "good") goods.push(revs[j]);
-          else if (revs[j].type === "bad") bads.push(revs[j]);
+        const revs = Array.isArray(r.reviews) ? r.reviews : null;
+        if (revs) {
+          const goods = [];
+          const bads = [];
+          for (let j = 0; j < revs.length; j++) {
+            if (revs[j].type === "good") goods.push(revs[j]);
+            else if (revs[j].type === "bad") bads.push(revs[j]);
+          }
+          r._goods = goods;
+          r._bads = bads;
+          r._detailRevCount = goods.length + bads.length;
+          const pickGood = goods.find(g => !/^Mình ghé\s/i.test(g.text)) || goods[0];
+          const pickBad = bads.find(b => !/^Mình ghé\s/i.test(b.text)) || bads[0];
+          const stripIntro = txt => (txt || "").replace(/^Mình ghé[^,.!—–-]+[,—–-]\s*/i, "").trim();
+          r._firstGood = pickGood ? stripIntro(pickGood.text) : "Đồ ăn hợp khẩu vị, nguyên liệu tươi ngon.";
+          r._firstBad = pickBad ? stripIntro(pickBad.text) : "Giờ cao điểm quán khá đông, đôi lúc phải chờ.";
+        } else {
+          r._goods = [];
+          r._bads = [];
+          r._detailRevCount = Number(r.detailRevCount) || 0;
+          r._firstGood = r.firstGood || "Đồ ăn hợp khẩu vị, nguyên liệu tươi ngon.";
+          r._firstBad = r.firstBad || "Giờ cao điểm quán khá đông, đôi lúc phải chờ.";
         }
-        r._goods = goods;
-        r._bads = bads;
-        const pickGood = goods.find(g => !/^Mình ghé\s/i.test(g.text)) || goods[0];
-        const pickBad = bads.find(b => !/^Mình ghé\s/i.test(b.text)) || bads[0];
-        const stripIntro = txt => (txt || "").replace(/^Mình ghé[^,.!—–-]+[,—–-]\s*/i, "").trim();
-        r._firstGood = pickGood ? stripIntro(pickGood.text) : "Đồ ăn hợp khẩu vị, nguyên liệu tươi ngon.";
-        r._firstBad = pickBad ? stripIntro(pickBad.text) : "Giờ cao điểm quán khá đông, đôi lúc phải chờ.";
         r._reviewCountFmt = (r.reviewCount || 0).toLocaleString("vi-VN");
         r._reviewCompact = formatCompactCount(r.reviewCount || 0);
         r._ratingFmt = (r.rating || 0).toFixed(1);
@@ -866,7 +944,7 @@
           STREET_COORDS_MAP[k] = { lat, lng, label: `${v.street} (${v.district})`, streetName: v.street };
           STREET_COORDS_MAP[`${v.street}, ${v.district}`.toLowerCase()] = { lat, lng, label: `${v.street}, ${v.district}`, streetName: v.street };
         }
-        dl.innerHTML = Object.keys(stMap).sort((a, b) => a.localeCompare(b, "vi")).map(k => `<option value="${k}"></option>`).join("");
+        dl.innerHTML = Object.keys(stMap).sort((a, b) => a.localeCompare(b, "vi")).map(k => `<option value="${escapeHtml(k)}"></option>`).join("");
       }
       populateStreetOptions();
     }
@@ -939,10 +1017,10 @@
         totalStreets += nonZeroCount;
         const distPlaces = entries.reduce((acc, [, cnt]) => acc + cnt, 0);
         totalPlacesOnStreets += distPlaces;
-        html += `<optgroup label="${d} (${nonZeroCount} đường · ${distPlaces} quán)">`;
+        html += `<optgroup label="${escapeHtml(d)} (${nonZeroCount} đường · ${distPlaces} quán)">`;
         entries.forEach(([stName, cnt]) => {
           const selectedAttr = stName === currentStreet ? " selected" : "";
-          html += `<option value="${stName}"${selectedAttr}>${stName} (${cnt})</option>`;
+          html += `<option value="${escapeHtml(stName)}"${selectedAttr}>${escapeHtml(stName)} (${cnt})</option>`;
         });
         html += `</optgroup>`;
       });
@@ -1236,7 +1314,7 @@
 
       if (hintEl) {
         hintEl.style.display = "block";
-        hintEl.innerHTML = `⚠️ Không tìm thấy đường/địa chỉ "<strong>${q}</strong>". Hãy thử gõ tên đường chính (ví dụ: <em>Phan Xích Long</em>, <em>Nguyễn Gia Trí</em>, <em>Quang Trung</em>, <em>Lê Đức Thọ</em>, <em>Hậu Giang</em>).`;
+        hintEl.innerHTML = `⚠️ Không tìm thấy đường/địa chỉ "<strong>${escapeHtml(q)}</strong>". Hãy thử gõ tên đường chính (ví dụ: <em>Phan Xích Long</em>, <em>Nguyễn Gia Trí</em>, <em>Quang Trung</em>, <em>Lê Đức Thọ</em>, <em>Hậu Giang</em>).`;
       }
     }
 
@@ -1305,6 +1383,25 @@
     }
 
     function clearUserLocation() {
+      userLocation = null;
+      const inp = document.getElementById("myLocationInput");
+      if (inp) inp.value = "";
+      const statusEl = document.getElementById("nearStatusText");
+      if (statusEl) {
+        statusEl.style.display = "none";
+        statusEl.textContent = "";
+      }
+      const box = document.getElementById("nearRecommendBox");
+      if (box) box.style.display = "none";
+      const hintEl = document.getElementById("nearEmptyHint");
+      if (hintEl) hintEl.style.display = "block";
+      recomputeAllDistances();
+      renderCards(currentFilteredList);
+      if (mapInstance && document.getElementById("mapPanel").classList.contains("open")) {
+        updateMapMarkers(currentFilteredList);
+      } else if (mapInstance) {
+        mapNeedsUpdate = true;
+      }
       document.getElementById("nearMePanel").classList.remove("open");
       document.getElementById("btnToggleNearMe").classList.remove("active");
     }
@@ -1347,16 +1444,16 @@
       const shown = within.slice(0, nearVisibleLimit);
       titleEl.textContent = `🎯 Tìm thấy ${within.length} quán ngon quanh ${userLocation.label} (bán kính ${maxKm}km):`;
       grid.innerHTML = shown.map(r => `
-        <div class="near-mini-card" onclick="openModal('${r.id}')">
-          <img class="near-mini-thumb" src="${r._thumbUrl}" alt="${r._displayName}" loading="lazy" onerror="this.onerror=null;this.src=FALLBACK_THUMB;" />
+        <div class="near-mini-card" onclick="openModal('${escapeHtml(r.id)}')">
+          <img class="near-mini-thumb" src="${escapeHtml(safeUrl(r._thumbUrl))}" alt="${escapeHtml(r._displayName)}" loading="lazy" onerror="handleImgError(this,'${escapeHtml(r.categoryKey || '')}')" />
           <div class="near-mini-body">
-            <div class="near-mini-title">${r._displayName}</div>
+            <div class="near-mini-title">${escapeHtml(r._displayName)}</div>
             <div class="near-mini-meta">
-              <span class="dist-pill">📍 ${r._distanceShort}</span>
-              <span style="color:var(--star);font-weight:700;">★ ${r._ratingFmt}</span>
-              <span>· ${r.district}</span>
+              <span class="dist-pill">📍 ${escapeHtml(r._distanceShort)}</span>
+              <span style="color:var(--star);font-weight:700;">★ ${escapeHtml(r._ratingFmt)}</span>
+              <span>· ${escapeHtml(r.district)}</span>
             </div>
-            <div class="near-mini-price">${r._cleanPrice}</div>
+            <div class="near-mini-price">${escapeHtml(r._cleanPrice)}</div>
           </div>
         </div>
       `).join("");
@@ -1419,10 +1516,31 @@
       });
     }
 
+    function createRestaurantMarker(r) {
+      const icon = L.divIcon({
+        className: "custom-pin",
+        html: `<div style="background:#EA580C;color:#fff;font-weight:700;font-size:11px;padding:2px 6px;border-radius:6px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.25);white-space:nowrap;">${escapeHtml(r._ratingFmt)}★</div>`,
+        iconSize: [40, 22],
+        iconAnchor: [20, 11]
+      });
+      const marker = L.marker([r.lat, r.lng], { icon }).addTo(markersLayer);
+      marker.bindPopup(`
+        <div style="font-family:'Be Vietnam Pro',sans-serif;min-width:190px;">
+          <div style="font-size:11px;color:#71717A;">${escapeHtml(r.district)} · ${escapeHtml(r.street)}</div>
+          <div style="font-size:13.5px;font-weight:700;margin:2px 0 4px;">${escapeHtml(r._displayName)}</div>
+          <div style="font-size:12px;font-weight:600;color:#047857;margin-bottom:8px;">${escapeHtml(r._cleanPrice)} · ★ ${escapeHtml(r._ratingFmt)}</div>
+          <button onclick="openModal('${escapeHtml(r.id)}')" style="width:100%;padding:6px 10px;background:#18181B;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;">Xem chi tiết</button>
+        </div>
+      `);
+      markerById[r.id] = marker;
+      return marker;
+    }
+
     function updateMapMarkers(list) {
       if (!markersLayer) return;
       mapNeedsUpdate = false;
       markersLayer.clearLayers();
+      for (const k in markerById) delete markerById[k];
       const bounds = [];
       if (userMarker && mapInstance) {
         mapInstance.removeLayer(userMarker);
@@ -1444,22 +1562,7 @@
       }
       const mapList = list.slice(0, 80);
       mapList.forEach(r => {
-        const icon = L.divIcon({
-          className: "custom-pin",
-          html: `<div style="background:#EA580C;color:#fff;font-weight:700;font-size:11px;padding:2px 6px;border-radius:6px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.25);white-space:nowrap;">${r.rating}★</div>`,
-          iconSize: [40, 22],
-          iconAnchor: [20, 11]
-        });
-        const marker = L.marker([r.lat, r.lng], { icon }).addTo(markersLayer);
-        marker.bindPopup(`
-          <div style="font-family:'Be Vietnam Pro',sans-serif;min-width:190px;">
-            <div style="font-size:11px;color:#71717A;">${r.district} · ${r.street}</div>
-            <div style="font-size:13.5px;font-weight:700;margin:2px 0 4px;">${r._displayName}</div>
-            <div style="font-size:12px;font-weight:600;color:#047857;margin-bottom:8px;">${r._cleanPrice} · ★ ${r.rating}</div>
-            <button onclick="openModal('${r.id}')" style="width:100%;padding:6px 10px;background:#18181B;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;">Xem chi tiết</button>
-          </div>
-        `);
-        markerById[r.id] = marker;
+        createRestaurantMarker(r);
         bounds.push([r.lat, r.lng]);
       });
       if (bounds.length > 1) {
@@ -1477,7 +1580,8 @@
       setTimeout(() => {
         document.getElementById("saigonMap").scrollIntoView({ behavior: "smooth", block: "center" });
         mapInstance.setView([r.lat, r.lng], 16, { animate: true });
-        if (markerById[id]) markerById[id].openPopup();
+        const marker = markerById[id] || createRestaurantMarker(r);
+        if (marker) marker.openPopup();
       }, 120);
     }
 
@@ -1521,9 +1625,6 @@
         toggleNearMePanel(true);
       }
 
-      // Ensure streetSelect is in sync before filtering (in case currentStreet was reset)
-      populateStreetOptions(cat, price, q);
-
       const filtered = RESTAURANTS.filter(r => {
         if (!matchesDistrictFilter(r, currentDistrict)) return false;
         if (!matchesStreetFilter(r, currentStreet)) return false;
@@ -1565,42 +1666,46 @@
       }
     }
 
-    function buildCardHtml(r, idx) {
+    function buildCardHtml(r, idx, allowEager = false) {
       const distOverlay = typeof r._distanceKm === "number"
-        ? `<span class="card-badge-dist">📍 ${r._distanceShort}</span>`
+        ? `<span class="card-badge-dist">📍 ${escapeHtml(r._distanceShort)}</span>`
         : "";
-      const loadingAttr = (typeof idx === "number" && idx < 6) ? "eager" : "lazy";
+      const loadingAttr = (allowEager && typeof idx === "number" && idx < 6) ? "eager" : "lazy";
+      const safeId = escapeHtml(r.id);
+      const safeCatKey = escapeHtml(r.categoryKey || "");
+      const mapsUrl = escapeHtml(getGoogleMapsUrl(r));
+      const dirUrl = escapeHtml(getDirectionsUrl(r));
       return `
-        <article class="rest-card" onclick="openModal('${r.id}')">
+        <article class="rest-card" onclick="openModal('${safeId}')">
           <div class="card-thumb">
-            <img src="${r._thumbUrl}" alt="${r._displayName}" loading="${loadingAttr}" decoding="async" onerror="this.onerror=null;this.src=FALLBACK_THUMB;" />
-            <span class="card-badge-area">${r.district}${r.isCmtRecommended ? " · 🔥 Cmt" : ""}</span>
-            <span class="card-badge-rating"><span class="star">★</span> ${r._ratingFmt} <small>(${r._reviewCompact})</small></span>
+            <img src="${escapeHtml(safeUrl(r._thumbUrl))}" alt="${escapeHtml(r._displayName)}" loading="${loadingAttr}" decoding="async" onerror="handleImgError(this,'${safeCatKey}')" />
+            <span class="card-badge-area">${escapeHtml(r.district)}${r.isCmtRecommended ? " · 🔥 Cmt" : ""}</span>
+            <span class="card-badge-rating"><span class="star">★</span> ${escapeHtml(r._ratingFmt)} <small>(${escapeHtml(r._reviewCompact)})</small></span>
             ${distOverlay}
           </div>
           <div class="card-content">
-            <h3 class="card-title" title="${r.name}">${r._displayName}</h3>
+            <h3 class="card-title" title="${escapeHtml(r.name)}">${escapeHtml(r._displayName)}</h3>
             <div class="card-meta-row">
-              <span class="card-cat">${r.category}</span>
-              <span class="card-price-tag">${r._cleanPrice}</span>
+              <span class="card-cat">${escapeHtml(r.category)}</span>
+              <span class="card-price-tag">${escapeHtml(r._cleanPrice)}</span>
             </div>
-            <a class="card-addr" href="${getGoogleMapsUrl(r)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở địa chỉ này trên Google Maps" style="display:block;text-decoration:none;">📍 ${r._shortAddr} ↗</a>
+            <a class="card-addr" href="${mapsUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở địa chỉ này trên Google Maps" style="display:block;text-decoration:none;">📍 ${escapeHtml(r._shortAddr)} ↗</a>
             <div class="card-verdict-box">
               <div class="verdict-row">
                 <span class="verdict-tag good">👍 Khen</span>
-                <span class="verdict-text">${r._firstGood}</span>
+                <span class="verdict-text">${escapeHtml(r._firstGood)}</span>
               </div>
               <div class="verdict-row">
                 <span class="verdict-tag bad">👎 Lưu ý</span>
-                <span class="verdict-text">${r._firstBad}</span>
+                <span class="verdict-text">${escapeHtml(r._firstBad)}</span>
               </div>
             </div>
             <div class="card-footer">
-              <button class="btn-card-primary" onclick="event.stopPropagation();openModal('${r.id}')">Đánh giá (${r._goods.length + r._bads.length}) →</button>
+              <button class="btn-card-primary" onclick="event.stopPropagation();openModal('${safeId}')">Đánh giá (${r._detailRevCount}) →</button>
               <div class="card-footer-actions">
-                <button class="btn-card-chip menu" onclick="event.stopPropagation();openModal('${r.id}', 'menu')">📋 Menu</button>
-                <a class="btn-card-chip" href="${getGoogleMapsUrl(r)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Xem vị trí quán trên Google Maps">📍 GG Map</a>
-                <a class="btn-card-chip" href="${getDirectionsUrl(r)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Chỉ đường tới địa chỉ quán">🧭 Đường đi</a>
+                <button class="btn-card-chip menu" onclick="event.stopPropagation();openModal('${safeId}', 'menu')">📋 Menu</button>
+                <a class="btn-card-chip" href="${mapsUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Xem vị trí quán trên Google Maps">📍 GG Map</a>
+                <a class="btn-card-chip" href="${dirUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Chỉ đường tới địa chỉ quán">🧭 Đường đi</a>
               </div>
             </div>
           </div>
@@ -1626,7 +1731,7 @@
 
       const firstBatch = list.slice(0, PAGE_SIZE);
       renderedCount = firstBatch.length;
-      grid.innerHTML = firstBatch.map(buildCardHtml).join("");
+      grid.innerHTML = firstBatch.map((r, idx) => buildCardHtml(r, idx, true)).join("");
       updateLoadMoreUI();
     }
 
@@ -1634,7 +1739,7 @@
       if (renderedCount >= currentFilteredList.length) return;
       const nextBatch = currentFilteredList.slice(renderedCount, renderedCount + PAGE_SIZE);
       renderedCount += nextBatch.length;
-      document.getElementById("cardsGrid").insertAdjacentHTML("beforeend", nextBatch.map(buildCardHtml).join(""));
+      document.getElementById("cardsGrid").insertAdjacentHTML("beforeend", nextBatch.map((r, idx) => buildCardHtml(r, idx, false)).join(""));
       updateLoadMoreUI();
     }
 
@@ -1659,18 +1764,19 @@
       });
     }
 
-    function openModal(id, defaultTab = "reviews") {
-      const r = RESTAURANT_BY_ID.get(id);
-      if (!r) return;
-      document.getElementById("modalTitle").textContent = r._displayName;
+    function renderModalContent(r, defaultTab, detailState = "ready") {
       const modalBody = document.getElementById("modalBody");
       const goods = r._goods || [];
       const bads = r._bads || [];
       const menuList = r.menu || [];
+      const safeId = escapeHtml(r.id);
+      const safeCatKey = escapeHtml(r.categoryKey || "");
+      const mapsUrl = escapeHtml(getGoogleMapsUrl(r));
+      const dirUrl = escapeHtml(getDirectionsUrl(r));
 
       const cmtBanner = r.recommendedByCmt
         ? `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:#92400E;">
-             <strong>${r.recommendedByCmt.platform}</strong> · <strong>${r.recommendedByCmt.author}</strong>: "${r.recommendedByCmt.text}"
+             <strong>${escapeHtml(r.recommendedByCmt.platform)}</strong> · <strong>${escapeHtml(r.recommendedByCmt.author)}</strong>: "${escapeHtml(r.recommendedByCmt.text)}"
            </div>`
         : "";
 
@@ -1678,41 +1784,50 @@
         <div class="menu-item-card">
           <div>
             <div class="menu-item-name">
-              <span>${m.name}</span>
+              <span>${escapeHtml(m.name)}</span>
               ${m.bestSeller ? `<span class="menu-best-badge">★ Best-Seller</span>` : ""}
             </div>
-            <div class="menu-item-desc">${m.desc || ""}</div>
+            <div class="menu-item-desc">${escapeHtml(m.desc || "")}</div>
           </div>
-          <span class="menu-item-price">${m.price}</span>
+          <span class="menu-item-price">${escapeHtml(m.price)}</span>
         </div>
       `).join("");
 
+      const detailNotice = detailState === "loading"
+        ? `<div style="padding:18px;border-radius:12px;background:var(--surface-soft);font-size:13px;color:var(--text-secondary);text-align:center;">⏳ Đang tải thực đơn &amp; đánh giá chi tiết...</div>`
+        : detailState === "error"
+          ? `<div style="padding:14px 16px;border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;font-size:13px;color:#92400E;margin-bottom:12px;">Không thể tải chi tiết bổ sung khi offline. Hiển thị tóm tắt nhanh: 👍 ${escapeHtml(r._firstGood)} · 👎 ${escapeHtml(r._firstBad)}</div>`
+          : "";
+
+      const revCountLabel = detailState === "ready" ? (goods.length + bads.length) : r._detailRevCount;
+
       modalBody.innerHTML = `
         <div class="modal-hero">
-          <img class="modal-hero-img" src="${r.image || FALLBACK_THUMB}" alt="${r._displayName}" onerror="this.onerror=null;this.src=FALLBACK_THUMB;" />
+          <img class="modal-hero-img" src="${escapeHtml(safeUrl(r.image || r._thumbUrl))}" alt="${escapeHtml(r._displayName)}" onerror="handleImgError(this,'${safeCatKey}')" />
           <div style="font-size:13.5px;display:flex;flex-direction:column;gap:6px;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="background:var(--surface-soft);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">${r.district} · ${r.street}</span>
-              <span style="background:var(--surface-soft);padding:3px 10px;border-radius:999px;font-size:12px;">${r.category}</span>
-              <span style="background:var(--star-bg);color:var(--star);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">★ ${r._ratingFmt} (${r._reviewCountFmt})</span>
+              <span style="background:var(--surface-soft);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">${escapeHtml(r.district)} · ${escapeHtml(r.street)}</span>
+              <span style="background:var(--surface-soft);padding:3px 10px;border-radius:999px;font-size:12px;">${escapeHtml(r.category)}</span>
+              <span style="background:var(--star-bg);color:var(--star);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">★ ${escapeHtml(r._ratingFmt)} (${escapeHtml(r._reviewCountFmt)})</span>
             </div>
-            <div><strong>📍 Địa chỉ:</strong> ${r.address}</div>
-            <div><strong>💰 Mức giá:</strong> <span style="color:var(--price);font-weight:700;">${r.priceRange}</span> ${r.priceNote ? `<span style="color:var(--text-muted);font-size:12px;">(${r.priceNote})</span>` : ""}</div>
-            <div><strong>🕒 Giờ mở cửa:</strong> ${r.hours}</div>
+            <div><strong>📍 Địa chỉ:</strong> ${escapeHtml(r.address)}</div>
+            <div><strong>💰 Mức giá:</strong> <span style="color:var(--price);font-weight:700;">${escapeHtml(r.priceRange)}</span> ${r.priceNote ? `<span style="color:var(--text-muted);font-size:12px;">(${escapeHtml(r.priceNote)})</span>` : ""}</div>
+            <div><strong>🕒 Giờ mở cửa:</strong> ${escapeHtml(r.hours)}</div>
             <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="${getGoogleMapsUrl(r)}" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 14px;font-size:12.5px;">📍 Mở trên Google Maps ↗</a>
-              <a href="${getDirectionsUrl(r)}" target="_blank" rel="noopener" class="btn-pill" style="padding:7px 14px;font-size:12.5px;text-decoration:none;">🧭 Chỉ đường tới quán</a>
-              <button class="btn-pill" style="padding:7px 14px;font-size:12.5px;" onclick="closeModal();focusOnMap('${r.id}')">🗺️ Xem bản đồ trên web</button>
+              <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 14px;font-size:12.5px;">📍 Mở trên Google Maps ↗</a>
+              <a href="${dirUrl}" target="_blank" rel="noopener" class="btn-pill" style="padding:7px 14px;font-size:12.5px;text-decoration:none;">🧭 Chỉ đường tới quán</a>
+              <button class="btn-pill" style="padding:7px 14px;font-size:12.5px;" onclick="closeModal();focusOnMap('${safeId}')">🗺️ Xem bản đồ trên web</button>
             </div>
           </div>
         </div>
 
         ${cmtBanner}
+        ${detailNotice}
 
         <div class="modal-tabs-bar">
-          <button class="modal-tab-btn ${defaultTab === 'reviews' ? 'active' : ''}" data-tab="reviews" onclick="switchModalTab('reviews')">⚖️ Đánh giá Khen & Chê (${goods.length + bads.length})</button>
-          <button class="modal-tab-btn ${defaultTab === 'menu' ? 'active' : ''}" data-tab="menu" onclick="switchModalTab('menu')">📋 Thực đơn & Bảng giá (${menuList.length} món)</button>
-          <button class="modal-tab-btn ${defaultTab === 'info' ? 'active' : ''}" data-tab="info" onclick="switchModalTab('info')">✨ Món đặc sắc & Lưu ý</button>
+          <button class="modal-tab-btn ${defaultTab === 'reviews' ? 'active' : ''}" data-tab="reviews" onclick="switchModalTab('reviews')">⚖️ Đánh giá Khen &amp; Chê (${revCountLabel})</button>
+          <button class="modal-tab-btn ${defaultTab === 'menu' ? 'active' : ''}" data-tab="menu" onclick="switchModalTab('menu')">📋 Thực đơn &amp; Bảng giá (${menuList.length} món)</button>
+          <button class="modal-tab-btn ${defaultTab === 'info' ? 'active' : ''}" data-tab="info" onclick="switchModalTab('info')">✨ Món đặc sắc &amp; Lưu ý</button>
         </div>
 
         <div class="modal-tab-pane ${defaultTab === 'reviews' ? 'active' : ''}" data-pane="reviews">
@@ -1725,10 +1840,10 @@
               ${goods.map(rv => `
                 <div class="review-item">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--text-secondary);">
-                    <span>${rv.author} · <span style="color:var(--star);">★ ${rv.rating}</span></span>
-                    <span class="plat-tag">${rv.platform || "Google Maps"}</span>
+                    <span>${escapeHtml(rv.author)} · <span style="color:var(--star);">★ ${escapeHtml(rv.rating)}</span></span>
+                    <span class="plat-tag">${escapeHtml(rv.platform || "Google Maps")}</span>
                   </div>
-                  <div style="font-size:13px;color:var(--text);">"${rv.text}"</div>
+                  <div style="font-size:13px;color:var(--text);">"${escapeHtml(rv.text)}"</div>
                 </div>
               `).join("")}
             </div>
@@ -1740,10 +1855,10 @@
               ${bads.map(rv => `
                 <div class="review-item bad">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--text-secondary);">
-                    <span>${rv.author} · <span style="color:var(--bad);">★ ${rv.rating}</span></span>
-                    <span class="plat-tag">${rv.platform || "Google Maps"}</span>
+                    <span>${escapeHtml(rv.author)} · <span style="color:var(--bad);">★ ${escapeHtml(rv.rating)}</span></span>
+                    <span class="plat-tag">${escapeHtml(rv.platform || "Google Maps")}</span>
                   </div>
-                  <div style="font-size:13px;color:var(--text);">"${rv.text}"</div>
+                  <div style="font-size:13px;color:var(--text);">"${escapeHtml(rv.text)}"</div>
                 </div>
               `).join("")}
             </div>
@@ -1752,8 +1867,8 @@
 
         <div class="modal-tab-pane ${defaultTab === 'menu' ? 'active' : ''}" data-pane="menu">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <strong style="font-size:14px;">Thực đơn & giá tham khảo (${menuList.length} món)</strong>
-            <span style="font-size:12px;color:var(--text-muted);">Nguồn: ${r.menuSource || "Google Maps · ShopeeFood"}</span>
+            <strong style="font-size:14px;">Thực đơn &amp; giá tham khảo (${menuList.length} món)</strong>
+            <span style="font-size:12px;color:var(--text-muted);">Nguồn: ${escapeHtml(r.menuSource || "Google Maps · ShopeeFood")}</span>
           </div>
           <div class="menu-grid">${menuItemsHtml}</div>
         </div>
@@ -1762,20 +1877,45 @@
           <div style="background:var(--surface-soft);padding:16px;border-radius:12px;font-size:13.5px;">
             <div style="font-weight:700;margin-bottom:8px;">🍽️ Món đặc sắc nên thử</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
-              ${(r.signatureDishes || []).map(d => `<span style="background:#fff;border:1px solid var(--border);padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600;">${d}</span>`).join("")}
+              ${(r.signatureDishes || []).map(d => `<span style="background:#fff;border:1px solid var(--border);padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600;">${escapeHtml(d)}</span>`).join("")}
             </div>
-            <div style="font-weight:700;margin-bottom:6px;">📌 Điểm nổi bật & Lưu ý khi đi ăn</div>
+            <div style="font-weight:700;margin-bottom:6px;">📌 Điểm nổi bật &amp; Lưu ý khi đi ăn</div>
             <ul style="padding-left:18px;color:var(--text-secondary);font-size:13px;line-height:1.6;">
-              ${(r.highlights || []).map(h => `<li>${h}</li>`).join("")}
+              ${(r.highlights || []).map(h => `<li>${escapeHtml(h)}</li>`).join("")}
             </ul>
           </div>
         </div>
       `;
+    }
+
+    async function openModal(id, defaultTab = "reviews") {
+      const r = RESTAURANT_BY_ID.get(id);
+      if (!r) return;
+      const reqId = ++activeModalReqId;
+      document.getElementById("modalTitle").textContent = r._displayName;
       document.getElementById("detailModal").classList.add("open");
+      document.body.style.overflow = "hidden";
+
+      if (r._detailsLoaded) {
+        renderModalContent(r, defaultTab, "ready");
+        return;
+      }
+
+      renderModalContent(r, defaultTab, "loading");
+      try {
+        await loadRestaurantDetail(r);
+        if (reqId !== activeModalReqId) return;
+        renderModalContent(r, defaultTab, "ready");
+      } catch (_) {
+        if (reqId !== activeModalReqId) return;
+        renderModalContent(r, defaultTab, "error");
+      }
     }
 
     function closeModal() {
+      activeModalReqId += 1;
       document.getElementById("detailModal").classList.remove("open");
+      document.body.style.overflow = "";
     }
 
     function spinRandomRestaurant() {
@@ -1786,10 +1926,10 @@
       }
       const pool = RESTAURANTS.filter(r => {
         if (area === "near-me") {
-          if (!userLocation) return true;
-          return haversineKm(userLocation.lat, userLocation.lng, r.lat, r.lng) <= 3;
+          if (userLocation && haversineKm(userLocation.lat, userLocation.lng, r.lat, r.lng) > 3) return false;
+        } else if (area !== "all" && r.district !== area) {
+          return false;
         }
-        if (area !== "all" && r.district !== area) return false;
         if (budget !== "all" && r.priceTier !== budget) return false;
         return true;
       });
@@ -1802,14 +1942,20 @@
       const winner = pool[Math.floor(Math.random() * pool.length)];
       box.innerHTML = `
         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-          <img src="${winner._thumbUrl}" alt="${winner._displayName}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;" onerror="this.onerror=null;this.src=FALLBACK_THUMB;" />
+          <img src="${escapeHtml(safeUrl(winner._thumbUrl))}" alt="${escapeHtml(winner._displayName)}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;" onerror="handleImgError(this,'${escapeHtml(winner.categoryKey || '')}')" />
           <div style="min-width:0;">
-            <div style="font-weight:700;font-size:14.5px;">🎯 ${winner._displayName} <span style="color:var(--star);">★ ${winner._ratingFmt}</span></div>
-            <div style="font-size:12.5px;color:var(--text-secondary);">${winner.district} · ${winner._shortAddr} · <strong style="color:var(--price);">${winner._cleanPrice}</strong></div>
+            <div style="font-weight:700;font-size:14.5px;">🎯 ${escapeHtml(winner._displayName)} <span style="color:var(--star);">★ ${escapeHtml(winner._ratingFmt)}</span></div>
+            <div style="font-size:12.5px;color:var(--text-secondary);">${escapeHtml(winner.district)} · ${escapeHtml(winner._shortAddr)} · <strong style="color:var(--price);">${escapeHtml(winner._cleanPrice)}</strong></div>
           </div>
         </div>
-        <button class="btn-primary" onclick="openModal('${winner.id}')">Xem quán này →</button>
+        <button class="btn-primary" onclick="openModal('${escapeHtml(winner.id)}')">Xem quán này →</button>
       `;
+    }
+
+    function sanitizeCsvCell(v) {
+      let s = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
     }
 
     function downloadCSV() {
@@ -1818,14 +1964,22 @@
         r.id, r.name, r.district, r.subArea, r.address, r.category,
         r.rating, r.reviewCount, r.priceRange, r.hours,
         (r.signatureDishes || []).join("; "), r.source, r.url
-      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
-      const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      ].map(sanitizeCsvCell).join(","));
+      const csv = "\uFEFF" + [headers.map(sanitizeCsvCell).join(","), ...rows].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.href = blobUrl;
       a.download = "hom-nay-an-gi-saigon.csv";
       a.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     }
+
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape" && document.getElementById("detailModal").classList.contains("open")) {
+        closeModal();
+      }
+    });
 
     window.addEventListener("DOMContentLoaded", () => {
       initPrecomputedData();
