@@ -189,7 +189,7 @@
     }
     .search-box { position: relative; }
     .search-box input {
-      width: 100%; padding: 10px 14px 10px 38px; border: 1px solid var(--border-strong); border-radius: 10px;
+      width: 100%; padding: 10px 36px 10px 38px; border: 1px solid var(--border-strong); border-radius: 10px;
       font-size: 13.5px; font-family: inherit; color: var(--text); background: var(--bg);
       outline: none; transition: background-color 0.15s ease, border-color 0.15s ease;
     }
@@ -198,6 +198,17 @@
     .search-icon {
       position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
       color: var(--text-muted); pointer-events: none; display: flex;
+    }
+    .search-clear-btn {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 24px; height: 24px; border-radius: 999px; border: none;
+      background: var(--surface-soft); color: var(--text-secondary); cursor: pointer;
+      display: none; align-items: center; justify-content: center; font-size: 15px; line-height: 1;
+    }
+    .search-clear-btn:hover { background: var(--surface-hover); color: var(--text); }
+    .ext-lookup-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .filter-select {
       width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-strong);
@@ -512,7 +523,8 @@
           <span class="search-icon" aria-hidden="true">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </span>
-          <input type="text" id="searchInput" placeholder="Tìm tên quán, món ăn (steak, sushi, dimsum, lẩu...), tên đường..." oninput="onSearchInput()" />
+          <input type="text" id="searchInput" placeholder="Tìm tên quán, món ăn (steak, sushi, hủ tiếu, lẩu...), quận (q1, bt, pn...)..." oninput="onSearchInput()" />
+          <button type="button" id="btnClearSearch" class="search-clear-btn" aria-label="Xóa từ khóa tìm kiếm" onclick="clearSearchInput()">&times;</button>
         </div>
 
         <select id="districtSelect" class="filter-select" aria-label="Chọn quận" onchange="setDistrictFilter(this.value)">
@@ -796,6 +808,18 @@
       }
     }
 
+    const DISTRICT_SHORTHANDS = {
+      "Bình Thạnh": "bt binh thanh",
+      "Phú Nhuận": "pn phu nhuan",
+      "Gò Vấp": "gv go vap",
+      "Tân Bình": "tb tan binh",
+      "Tân Phú": "tp tan phu",
+      "Bình Tân": "btan binh tan",
+      "Thảo Điền": "td q2 q.2 thao dien",
+      "Thủ Đức": "td thu duc",
+      "Trung Sơn": "ts trung son"
+    };
+
     function initPrecomputedData() {
       const streetAvg = {};
       const streetList = new Set();
@@ -815,7 +839,10 @@
         r._detailRevCount = Number(r.detailRevCount) || 0;
         r._distanceKm = null;
         r._distanceShort = "";
-        const distShort = /^Quận (\d+)$/.test(r.district || "") ? `q${r.district.replace(/\D+/g, "")} q.${r.district.replace(/\D+/g, "")}` : "";
+        const numMatch = /^Quận (\d+)$/.exec(r.district || "");
+        const distShort = numMatch
+          ? `q${numMatch[1]} q.${numMatch[1]}`
+          : (DISTRICT_SHORTHANDS[r.district] || "");
         r._searchHay = [
           r.name, r.category, r.district, distShort, r.street, r.address,
           ...(r.signatureDishes || []), r.firstGood || ""
@@ -866,7 +893,28 @@
       sel.value = currentDistrict;
     }
 
+    function syncSearchClearButton() {
+      const inp = document.getElementById("searchInput");
+      const btn = document.getElementById("btnClearSearch");
+      if (btn) btn.style.display = inp && inp.value.trim() ? "inline-flex" : "none";
+    }
+
+    function clearSearchInput() {
+      const inp = document.getElementById("searchInput");
+      if (searchTimer) {
+        clearTimeout(searchTimer);
+        searchTimer = null;
+      }
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      syncSearchClearButton();
+      applyFilters();
+    }
+
     function onSearchInput() {
+      syncSearchClearButton();
       if (searchTimer) clearTimeout(searchTimer);
       searchTimer = setTimeout(applyFilters, 160);
     }
@@ -908,8 +956,10 @@
     }
 
     function applyFilters() {
-      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const rawQ = document.getElementById("searchInput").value.trim();
+      const q = rawQ.toLowerCase();
       const sort = document.getElementById("sortSelect").value;
+      syncSearchClearButton();
 
       if (sort === "distance-asc" && !userLocation) {
         toggleNearMePanel(true);
@@ -1036,19 +1086,80 @@
       `;
     }
 
+    async function lookupExternalVenue() {
+      const rawQ = document.getElementById("searchInput").value.trim();
+      const box = document.getElementById("externalLookupResult");
+      const btn = document.getElementById("btnLiveLookup");
+      if (!rawQ || !box) return;
+      if (btn) btn.disabled = true;
+      box.innerHTML = `<div style="font-size:13px;color:var(--text-muted);text-align:center;">Đang tra cứu "${escapeHtml(rawQ)}" tại TP.HCM trên OpenStreetMap...</div>`;
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=vn&viewbox=106.45,10.95,106.90,10.60&bounded=1&limit=4&accept-language=vi&q=${encodeURIComponent(rawQ)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const items = await res.json();
+        if (!Array.isArray(items) || !items.length) {
+          box.innerHTML = `<div style="font-size:13px;color:var(--text-secondary);text-align:center;">OpenStreetMap chưa ghi nhận quán "<strong>${escapeHtml(rawQ)}</strong>". Hãy bấm <strong>Tìm trên Google Maps</strong> bên trên để xem địa chỉ và giờ mở cửa trực tiếp.</div>`;
+          return;
+        }
+        box.innerHTML = `<div style="font-size:12.5px;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Kết quả tra cứu live tại TP.HCM (${items.length}):</div>` +
+          items.map(it => {
+            const title = it.name || (it.display_name || "").split(",")[0] || rawQ;
+            const addr = String(it.display_name || "").replace(/,\s*Việt Nam$/i, "");
+            const gUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${title}, ${addr}`)}`;
+            const dUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${title}, ${addr}`)}&travelmode=two-wheeler`;
+            return `
+              <div class="ext-lookup-item">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:13.5px;font-weight:700;color:var(--text);">${escapeHtml(title)}</div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(addr)}</div>
+                </div>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                  <a class="btn-card-chip" href="${escapeHtml(gUrl)}" target="_blank" rel="noopener">Google Maps</a>
+                  <a class="btn-card-chip" href="${escapeHtml(dUrl)}" target="_blank" rel="noopener">Chỉ đường</a>
+                </div>
+              </div>
+            `;
+          }).join("");
+      } catch (_) {
+        box.innerHTML = `<div style="font-size:13px;color:var(--warn);text-align:center;">Không thể kết nối OpenStreetMap lúc này. Hãy dùng nút <strong>Tìm trên Google Maps</strong> bên trên.</div>`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     function renderCards(list) {
       const grid = document.getElementById("cardsGrid");
       const loadMoreWrap = document.getElementById("loadMoreWrap");
       if (!list.length) {
         renderedCount = 0;
         loadMoreWrap.style.display = "none";
-        grid.innerHTML = `
-          <div style="grid-column:1/-1;background:var(--surface);padding:48px 20px;border-radius:16px;text-align:center;border:1px solid var(--border);">
-            <p style="font-family:var(--font-display);font-weight:700;font-size:17px;margin-bottom:6px;">Không tìm thấy quán đi date phù hợp</p>
-            <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:16px;">Thử đổi phong cách buổi hẹn, mở rộng mức ngân sách hoặc bỏ chọn quận.</p>
-            <button class="btn-primary" onclick="resetAllFilters()">Đặt lại bộ lọc</button>
-          </div>
-        `;
+        const rawQ = document.getElementById("searchInput").value.trim();
+        if (rawQ) {
+          const gMapsUrl = escapeHtml(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${rawQ} TP.HCM`)}`);
+          const gMenuUrl = escapeHtml(`https://www.google.com/search?q=${encodeURIComponent(`${rawQ} TP.HCM menu giá`)}`);
+          grid.innerHTML = `
+            <div style="grid-column:1/-1;background:var(--surface);padding:40px 20px;border-radius:16px;text-align:center;border:1px solid var(--border);">
+              <p style="font-family:var(--font-display);font-weight:700;font-size:17px;margin-bottom:6px;">Chưa có "${escapeHtml(rawQ)}" trong bộ lọc hiện tại</p>
+              <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:16px;">Bạn có thể xóa bớt bộ lọc quận/giá hoặc tra cứu nhanh quán này trực tiếp bên ngoài:</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <a class="btn-primary" href="${gMapsUrl}" target="_blank" rel="noopener">Tìm trên Google Maps</a>
+                <a class="btn-pill" href="${gMenuUrl}" target="_blank" rel="noopener">Xem menu &amp; giá</a>
+                <button type="button" class="btn-pill" id="btnLiveLookup" onclick="lookupExternalVenue()">Tra địa chỉ live (OSM)</button>
+                <button type="button" class="btn-pill" onclick="resetAllFilters()">Đặt lại bộ lọc</button>
+              </div>
+              <div id="externalLookupResult" style="margin-top:16px;text-align:left;max-width:640px;margin-left:auto;margin-right:auto;"></div>
+            </div>
+          `;
+        } else {
+          grid.innerHTML = `
+            <div style="grid-column:1/-1;background:var(--surface);padding:48px 20px;border-radius:16px;text-align:center;border:1px solid var(--border);">
+              <p style="font-family:var(--font-display);font-weight:700;font-size:17px;margin-bottom:6px;">Không tìm thấy quán đi date phù hợp</p>
+              <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:16px;">Thử đổi phong cách buổi hẹn, mở rộng mức ngân sách hoặc bỏ chọn quận.</p>
+              <button class="btn-primary" onclick="resetAllFilters()">Đặt lại bộ lọc</button>
+            </div>
+          `;
+        }
         return;
       }
       const firstBatch = list.slice(0, PAGE_SIZE);
@@ -1095,13 +1206,16 @@
       lastPickedId = winner.id;
       const safeId = escapeHtml(winner.id);
 
+      const pickRatingText = Number(winner.rating) > 0 ? `★ ${escapeHtml(winner._ratingFmt)}` : "Mới đồng bộ";
+      const pickDistText = winner._distanceShort ? ` · ${escapeHtml(winner._distanceShort)}` : "";
+
       box.innerHTML = `
         <div class="pick-result">
           <div class="pick-main">
             <img class="pick-thumb" src="${escapeHtml(winner._thumbUrl)}" alt="${escapeHtml(winner.name)}" onerror="handleImgError(this,'${escapeHtml(winner.dateVibe || '')}')" />
             <div style="min-width:0;">
               <div class="pick-title">${escapeHtml(winner.name)}</div>
-              <div class="pick-meta tabular">${escapeHtml(winner.district)} · ${escapeHtml(winner.category)} · <strong>${escapeHtml(winner._cleanPrice)}</strong> · ★ ${escapeHtml(winner._ratingFmt)}</div>
+              <div class="pick-meta tabular">${escapeHtml(winner.district)} · ${escapeHtml(winner.category)} · <strong>${escapeHtml(winner._cleanPrice)}</strong> · ${pickRatingText}${pickDistText}</div>
               <div class="pick-note">${escapeHtml(winner.firstGood || "")}</div>
             </div>
           </div>
@@ -1269,6 +1383,10 @@
       userLocation = null;
       const inp = document.getElementById("myLocationInput");
       if (inp) inp.value = "";
+      const sortSel = document.getElementById("sortSelect");
+      if (sortSel && sortSel.value === "distance-asc") {
+        sortSel.value = "reviews-desc";
+      }
       document.getElementById("nearStatusText").style.display = "none";
       document.getElementById("nearRecommendBox").style.display = "none";
       document.getElementById("nearEmptyHint").style.display = "block";
@@ -1338,7 +1456,8 @@
       return leafletLoadPromise;
     }
 
-    async function toggleMapPanel(forceOpen) {
+    async function toggleMapPanel(forceOpen, options = {}) {
+      const { skipFitBounds = false } = options;
       const panel = document.getElementById("mapPanel");
       const btn = document.getElementById("btnToggleMap");
       const isOpen = typeof forceOpen === "boolean"
@@ -1359,12 +1478,10 @@
           }
           if (mapEl) mapEl.innerHTML = "";
           initMap();
-          updateMapMarkers(currentFilteredList);
+          updateMapMarkers(currentFilteredList, { skipFitBounds });
         } else {
-          setTimeout(() => {
-            mapInstance.invalidateSize();
-            if (mapNeedsUpdate) updateMapMarkers(currentFilteredList);
-          }, 80);
+          mapInstance.invalidateSize();
+          if (mapNeedsUpdate) updateMapMarkers(currentFilteredList, { skipFitBounds });
         }
       }
     }
@@ -1418,7 +1535,8 @@
       return marker;
     }
 
-    function updateMapMarkers(list) {
+    function updateMapMarkers(list, options = {}) {
+      const { skipFitBounds = false } = options;
       if (!markersLayer) return;
       mapNeedsUpdate = false;
       markersLayer.clearLayers();
@@ -1443,24 +1561,25 @@
         createRestaurantMarker(r);
         bounds.push([r.lat, r.lng]);
       });
-      if (bounds.length > 1) {
-        mapInstance.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 });
-      } else if (bounds.length === 1) {
-        mapInstance.setView(bounds[0], 15);
+      if (!skipFitBounds) {
+        if (bounds.length > 1) {
+          mapInstance.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 });
+        } else if (bounds.length === 1) {
+          mapInstance.setView(bounds[0], 15);
+        }
       }
     }
 
     async function focusOnMap(id) {
       const r = RESTAURANT_BY_ID.get(id);
       if (!r) return;
-      await toggleMapPanel(true);
+      await toggleMapPanel(true, { skipFitBounds: true });
       if (!mapInstance) return;
-      setTimeout(() => {
-        document.getElementById("saigonMap").scrollIntoView({ behavior: "smooth", block: "center" });
-        mapInstance.setView([r.lat, r.lng], 16, { animate: true });
-        const marker = markerById[id] || createRestaurantMarker(r);
-        if (marker) marker.openPopup();
-      }, 120);
+      mapInstance.invalidateSize();
+      document.getElementById("saigonMap").scrollIntoView({ behavior: "smooth", block: "center" });
+      mapInstance.setView([r.lat, r.lng], 16, { animate: true });
+      const marker = markerById[id] || createRestaurantMarker(r);
+      if (marker) marker.openPopup();
     }
 
     /* MODAL */
@@ -1482,11 +1601,11 @@
       const verifiedDate = r.lastVerifiedAt || r.addressVerifiedAt || "";
 
       const closedAlert = r.closedStatus
-        ? `<div style="background:var(--warn-bg);border:1px solid #F4CACA;color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600;">Cảnh báo từ Google Maps: Quán đang ở trạng thái ${r.closedStatus === "CLOSED_PERMANENTLY" ? "đóng cửa vĩnh viễn" : "tạm ngừng hoạt động"}. Nên kiểm tra lại trước khi đi.</div>`
+        ? `<div style="background:var(--warn-bg);border:1px solid #F4CACA;color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600;">Cảnh báo trạng thái: Quán được ghi nhận ${r.closedStatus === "CLOSED_PERMANENTLY" ? "đã đóng cửa vĩnh viễn" : "đang tạm ngừng hoạt động"}. Nên kiểm tra lại trước khi đi.</div>`
         : "";
 
       const movedAlert = r.addressChangedFrom
-        ? `<div style="background:var(--star-bg);border:1px solid #F3D9A4;color:var(--star);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;"><strong>Cập nhật đổi địa chỉ tự động:</strong> Đã chuyển từ "${escapeHtml(r.addressChangedFrom)}" sang địa chỉ mới bên dưới theo Google Maps.</div>`
+        ? `<div style="background:var(--star-bg);border:1px solid #F3D9A4;color:var(--star);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;"><strong>Cập nhật đổi địa chỉ tự động:</strong> Đã chuyển từ "${escapeHtml(r.addressChangedFrom)}" sang địa chỉ mới bên dưới theo dữ liệu bản đồ mới nhất.</div>`
         : "";
 
       const detailNotice = detailState === "loading"
@@ -1522,7 +1641,7 @@
             </div>
           `).join("")
         : `<div class="empty-reviews">
-             <p style="margin-bottom:10px;">Chưa có nhận xét đồng bộ tại bản ghi này. Hệ thống tự động cập nhật đánh giá thực tế mới nhất từ Google Places theo lịch mỗi ngày.</p>
+             <p style="margin-bottom:10px;">Chưa có nhận xét lưu sẵn tại bản ghi này. Bấm nút bên dưới để đọc đánh giá thực tế mới nhất trực tiếp trên Google Maps.</p>
              <a class="btn-pill" href="${mapsUrl}" target="_blank" rel="noopener">Đọc đánh giá trực tiếp trên Google Maps</a>
            </div>`;
 

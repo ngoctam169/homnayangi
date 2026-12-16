@@ -733,6 +733,33 @@ function buildMarkdownReport({ engine, runDate, stats, updatedRows, movedRows, c
   return lines.join('\n');
 }
 
+function wouldCollideWithOtherVenue(restaurants, currentId, venueName, targetDistrict, targetLat, targetLng) {
+  const normName = normalizeText(venueName);
+  const coreName = stripVenuePrefix(venueName);
+  const targetDistLower = String(targetDistrict || '').toLowerCase();
+  return restaurants.some((other) => {
+    if (other.id === currentId) return false;
+    const sameNameDist =
+      normalizeText(other.name) === normName &&
+      String(other.district || '').toLowerCase() === targetDistLower;
+    if (sameNameDist) return true;
+    const sameBrandNear =
+      coreName.length >= 3 &&
+      stripVenuePrefix(other.name) === coreName &&
+      haversineKm(Number(other.lat), Number(other.lng), Number(targetLat), Number(targetLng)) < 0.15;
+    return sameBrandNear;
+  });
+}
+
+function ensureAddressIncludesDistrict(address, district) {
+  const clean = cleanFormattedAddress(address);
+  if (!district) return clean;
+  const token = district === 'Thảo Điền' ? 'thảo điền' : district.toLowerCase();
+  if (normalizeText(clean).includes(token)) return clean;
+  const withoutCity = clean.replace(/,\s*(?:TP\.?\s*HCM|TP\.?\s*Hồ Chí Minh|Thành phố Hồ Chí Minh|Hồ Chí Minh)$/i, '').trim();
+  return `${withoutCity}, ${district}, TP.HCM`;
+}
+
 function relocateVenueToDistrict(r, detectedDistrict, buckets) {
   if (!detectedDistrict || !BUCKET_SLUGS[detectedDistrict] || detectedDistrict === r.district) return;
   const oldBucket = r.detailBucket || BUCKET_SLUGS[r.district] || 'binh-thanh';
@@ -817,8 +844,16 @@ async function runOsmFreeSync({
       ) {
         const driftKm = haversineKm(Number(r.lat), Number(r.lng), candLat, candLng);
         const resolvedDist = detectDistrictFromAddress(hit.display_name || '') || r.district;
-        const formattedNew = cleanFormattedAddress(`${addrObj.house_number} ${addrObj.road}, ${resolvedDist}, TP.HCM`);
-        if (driftKm <= 2.5 && hasAddressMoved(r.address, formattedNew, driftKm)) {
+        const formattedNew = ensureAddressIncludesDistrict(
+          `${addrObj.house_number} ${addrObj.road}, ${resolvedDist}, TP.HCM`,
+          resolvedDist
+        );
+        // Guard against hijacking a sibling branch of the same chain (max 450m drift + collision check)
+        if (
+          driftKm <= 0.45 &&
+          hasAddressMoved(r.address, formattedNew, driftKm) &&
+          !wouldCollideWithOtherVenue(restaurants, r.id, r.name, resolvedDist, candLat, candLng)
+        ) {
           const oldAddress = r.address;
           r.addressChangedFrom = oldAddress;
           r.address = formattedNew;
@@ -1101,10 +1136,16 @@ export async function runDailySync() {
           }
         }
 
-        const liveAddress = cleanFormattedAddress(details?.formattedAddress || '');
-        if (liveAddress && details?.businessStatus !== 'CLOSED_PERMANENTLY' && hasAddressMoved(r.address, liveAddress, driftKm)) {
+        const rawLiveAddress = cleanFormattedAddress(details?.formattedAddress || '');
+        const detectedDistrict = detectDistrictFromAddress(rawLiveAddress) || r.district;
+        const liveAddress = rawLiveAddress ? ensureAddressIncludesDistrict(rawLiveAddress, detectedDistrict) : '';
+        if (
+          liveAddress &&
+          details?.businessStatus !== 'CLOSED_PERMANENTLY' &&
+          hasAddressMoved(r.address, liveAddress, driftKm) &&
+          !wouldCollideWithOtherVenue(restaurants, r.id, r.name, detectedDistrict, nextLat, nextLng)
+        ) {
           const oldAddress = r.address;
-          const detectedDistrict = detectDistrictFromAddress(liveAddress);
 
           r.addressChangedFrom = oldAddress;
           r.address = liveAddress;
@@ -1115,7 +1156,7 @@ export async function runDailySync() {
 
           movedRows.push({ name: r.name, oldAddress, newAddress: liveAddress });
           changed = true;
-        } else if (driftKm > 0.08) {
+        } else if (driftKm > 0.08 && !wouldCollideWithOtherVenue(restaurants, r.id, r.name, r.district, nextLat, nextLng)) {
           r.lat = nextLat;
           r.lng = nextLng;
           changed = true;
@@ -1284,6 +1325,15 @@ export async function runDailySync() {
       } catch (err) {
         errorRows.push({ id: `discover-${districtConfig.slug}`, name: districtConfig.name, message: err.message });
       }
+    }
+  }
+
+  // Prune stale IDs that were removed from restaurants so sync-state.json never leaks
+  const activeIds = new Set(restaurants.map((r) => r.id));
+  for (const mapKey of ['syncedAtById', 'placeIdById', 'osmIdById']) {
+    if (!state[mapKey] || typeof state[mapKey] !== 'object') continue;
+    for (const id of Object.keys(state[mapKey])) {
+      if (!activeIds.has(id)) delete state[mapKey][id];
     }
   }
 

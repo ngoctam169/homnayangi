@@ -26,6 +26,11 @@ const list = ctx._R;
 
 assert(Array.isArray(list) && list.length >= 40, `Unexpected restaurant count: ${list?.length}`);
 
+const html = fs.readFileSync(indexHtmlPath, 'utf8');
+const distOrderMatch = html.match(/const DISTRICT_ORDER\s*=\s*(\[[\s\S]*?\]);/);
+assert(distOrderMatch, 'Missing DISTRICT_ORDER in index.html');
+const VALID_DISTRICTS = new Set(vm.runInNewContext(distOrderMatch[1]));
+
 const ids = new Set();
 const nameDistKeys = new Set();
 const bucketCache = new Map();
@@ -36,8 +41,10 @@ for (const r of list) {
   ids.add(r.id);
 
   assert(r.name && r.district && r.address, `Missing core fields on ${r.id}`);
+  assert(VALID_DISTRICTS.has(r.district), `Unknown district not in index.html DISTRICT_ORDER on ${r.id}: ${r.district}`);
   assert(r.district !== 'Gần Bình Thạnh', `Legacy imprecise district on ${r.id}`);
   assert(!GARBLED_ADDR_RE.test(r.address), `Garbled address on ${r.id}: ${r.address}`);
+  assert(r.hours && String(r.hours).trim().length >= 5, `Missing hours on ${r.id}`);
   assert(!SCRAPED_HOURS_RE.test(r.hours || ''), `Unparsed live status in hours on ${r.id}: ${r.hours}`);
 
   // Verify address actually mentions the assigned district
@@ -53,9 +60,18 @@ for (const r of list) {
 
   assert(VALID_VIBES.has(r.dateVibe), `Invalid dateVibe on ${r.id}: ${r.dateVibe}`);
   assert(VALID_BUDGETS.has(r.budgetTier), `Invalid budgetTier on ${r.id}: ${r.budgetTier}`);
+  assert(Number.isFinite(Number(r.minPrice)) && Number(r.minPrice) > 0, `Invalid minPrice on ${r.id}: ${r.minPrice}`);
+  assert(Number.isFinite(Number(r.maxPrice)) && Number(r.maxPrice) >= Number(r.minPrice), `Invalid maxPrice on ${r.id}: ${r.maxPrice}`);
+  const ratingNum = Number(r.rating);
+  const revCountNum = Number(r.reviewCount);
+  assert(Number.isFinite(ratingNum) && ratingNum >= 0 && ratingNum <= 5, `Invalid rating on ${r.id}: ${r.rating}`);
+  assert(Number.isFinite(revCountNum) && revCountNum >= 0, `Invalid reviewCount on ${r.id}: ${r.reviewCount}`);
+  assert((ratingNum > 0) === (revCountNum > 0), `Inconsistent rating/reviewCount on ${r.id}: ${ratingNum}/${revCountNum}`);
   assert(Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)), `Invalid coords on ${r.id}`);
   assert(Number(r.lat) >= 10.6 && Number(r.lat) <= 10.95, `Lat out of HCMC bounds on ${r.id}: ${r.lat}`);
   assert(Number(r.lng) >= 106.45 && Number(r.lng) <= 106.9, `Lng out of HCMC bounds on ${r.id}: ${r.lng}`);
+  assert(/^https?:\/\//i.test(r.image || ''), `Invalid image URL on ${r.id}: ${r.image}`);
+  assert(/^https?:\/\//i.test(r.url || ''), `Invalid Google Maps URL on ${r.id}: ${r.url}`);
   assert(!(r.image || '').startsWith('evidence/'), `Dead evidence/ image reference on ${r.id}`);
 
   if (r.detailBucket) {
@@ -67,10 +83,14 @@ for (const r of list) {
     const bucket = bucketCache.get(r.detailBucket);
     const entry = bucket.items?.[r.id];
     assert(entry, `Restaurant ${r.id} missing from details/${r.detailBucket}.json`);
-    for (const ri of entry.r || []) {
+    const entryRevs = Array.isArray(entry.r) ? entry.r : [];
+    const entryMenus = Array.isArray(entry.m) ? entry.m : [];
+    assert.equal(Number(r.detailRevCount || 0), entryRevs.length, `detailRevCount mismatch on ${r.id}`);
+    assert.equal(Number(r.menuCount || 0), entryMenus.length, `menuCount mismatch on ${r.id}`);
+    for (const ri of entryRevs) {
       assert(bucket.reviews[ri], `Broken review ref ${ri} on ${r.id}`);
     }
-    for (const mi of entry.m || []) {
+    for (const mi of entryMenus) {
       const m = bucket.menus[mi];
       assert(m && m.name && m.price, `Broken menu ref ${mi} on ${r.id}`);
       assert(!CONTAMINATED_MENU_RE.test(m.name), `Cross-contaminated menu on ${r.id}: ${m.name}`);
@@ -79,9 +99,9 @@ for (const r of list) {
 }
 
 // Verify index.html search regex and XSS escaping remain intact
-const html = fs.readFileSync(indexHtmlPath, 'utf8');
 assert(html.includes('replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")'), 'Search regex escape corrupted');
 assert(html.includes('escapeHtml(q)'), 'DOM XSS guard missing in geocodeUserAddress');
+assert(html.includes('escapeHtml(rawQ)'), 'DOM XSS guard missing in empty search fallback');
 assert(!fs.existsSync(path.join(REPO_DIR, 'evidence')), 'Dead evidence/ folder should stay removed');
 
 console.log(`VERIFY PASS: ${list.length} curated date spots, ${bucketCache.size} detail buckets, 0 broken refs or district mismatches`);
