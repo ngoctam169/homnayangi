@@ -7,8 +7,9 @@
   <title>Hôm Nay Ăn Gì? — Gợi Ý Quán Đi Date Sài Gòn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@600;700&display=swap" rel="stylesheet"></noscript>
   <style>
     :root {
       --bg: #FAF7F2;
@@ -63,8 +64,7 @@
 
     /* HEADER */
     .site-header {
-      background: rgba(250, 247, 242, 0.92);
-      backdrop-filter: blur(10px);
+      background: #FAF7F2;
       border-bottom: 1px solid var(--border);
       padding: 14px 0;
       position: sticky;
@@ -228,13 +228,13 @@
     .rest-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
       overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+      content-visibility: auto; contain-intrinsic-size: 360px 395px; contain: layout style paint;
       min-width: 0;
     }
-    .rest-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); border-color: var(--border-strong); }
+    .rest-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
     .card-thumb { position: relative; height: 188px; background: var(--surface-soft); overflow: hidden; }
-    .card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
-    .rest-card:hover .card-thumb img { transform: scale(1.035); }
+    .card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .card-badge-vibe {
       position: absolute; top: 12px; left: 12px; background: rgba(28, 25, 23, 0.84);
       color: #FFFFFF; font-size: 11.5px; font-weight: 600; padding: 4px 10px;
@@ -300,19 +300,19 @@
 
     /* MODAL */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(28, 25, 23, 0.54); backdrop-filter: blur(4px);
+      position: fixed; inset: 0; background: rgba(28, 25, 23, 0.58);
       display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
     }
     .modal-backdrop.open { display: flex; }
     .modal-dialog {
       background: var(--surface); border-radius: 20px; max-width: 780px; width: 100%;
       max-height: 88vh; overflow-y: auto; border: 1px solid var(--border);
-      box-shadow: 0 24px 56px rgba(28, 25, 23, 0.24);
+      box-shadow: 0 20px 44px rgba(28, 25, 23, 0.22);
     }
     .modal-header {
       padding: 16px 22px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      position: sticky; top: 0; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px); z-index: 5;
+      position: sticky; top: 0; background: #FFFFFF; z-index: 5;
     }
     .modal-title { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--text); line-height: 1.3; }
     .modal-close {
@@ -567,12 +567,11 @@
 
   <footer class="site-footer">
     <div class="container">
-      <strong>Hôm Nay Ăn Gì?</strong> — Tuyển chọn quán ăn đi date Sài Gòn, tự động đối chiếu trạng thái mỗi ngày qua Google Places ·
+      <strong>Hôm Nay Ăn Gì?</strong> — Tuyển chọn quán ăn đi date Sài Gòn, tự động cập nhật lúc 09:00 mỗi ngày ·
       <button class="text-btn" onclick="downloadCSV()" style="font-size:13px;">Tải danh sách CSV</button>
     </div>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="data.js"></script>
   <script>
     let currentDistrict = "all";
@@ -580,12 +579,15 @@
     let currentBudget = "all";
     let mapInstance = null;
     let markersLayer = null;
+    let leafletLoadPromise = null;
+    let streetsListPopulated = false;
+    let cachedStreetList = [];
     let userMarker = null;
     let userLocation = null;
     let nearRadiusKm = "2";
     let currentFilteredList = [];
     let renderedCount = 0;
-    const PAGE_SIZE = 24;
+    const PAGE_SIZE = 12;
     let searchTimer = null;
     let mapNeedsUpdate = false;
     let lastPickedId = "";
@@ -772,6 +774,25 @@
       return r;
     }
 
+    function toThumbUrl(url, width = 400, quality = 68) {
+      const s = String(url || "");
+      if (!s.includes("images.unsplash.com/")) return s;
+      return s
+        .replace(/([?&])w=\d+/i, `$1w=${width}`)
+        .replace(/([?&])q=\d+/i, `$1q=${quality}`) + (s.includes("fm=") ? "" : "&fm=webp");
+    }
+
+    function populateStreetsDatalist() {
+      if (streetsListPopulated) return;
+      streetsListPopulated = true;
+      const dl = document.getElementById("saigonStreetsList");
+      if (dl && cachedStreetList.length) {
+        dl.innerHTML = cachedStreetList
+          .map(s => `<option value="${escapeHtml(s)}"></option>`)
+          .join("");
+      }
+    }
+
     function initPrecomputedData() {
       const streetAvg = {};
       const streetList = new Set();
@@ -785,7 +806,9 @@
         r._reviewCompact = formatCompactCount(r.reviewCount || 0);
         r._reviewCountFmt = Number(r.reviewCount || 0).toLocaleString("vi-VN");
         r._vibeLabel = VIBE_LABELS[r.dateVibe] || "Hẹn hò";
-        r._thumbUrl = safeUrl(r.image, VIBE_FALLBACK_IMG[r.dateVibe] || FALLBACK_THUMB);
+        const baseImg = safeUrl(r.image, VIBE_FALLBACK_IMG[r.dateVibe] || FALLBACK_THUMB);
+        r._thumbUrl = toThumbUrl(baseImg, 400, 68);
+        r._heroUrl = toThumbUrl(baseImg, 680, 75);
         r._detailRevCount = Number(r.detailRevCount) || 0;
         r._distanceKm = null;
         r._distanceShort = "";
@@ -816,14 +839,7 @@
         STREET_COORDS_MAP[`${v.street}, ${v.district}`.toLowerCase()] = { lat, lng, label: `${v.street}, ${v.district}` };
       }
 
-      const dl = document.getElementById("saigonStreetsList");
-      if (dl) {
-        dl.innerHTML = Array.from(streetList)
-          .sort((a, b) => a.localeCompare(b, "vi"))
-          .map(s => `<option value="${escapeHtml(s)}"></option>`)
-          .join("");
-      }
-
+      cachedStreetList = Array.from(streetList).sort((a, b) => a.localeCompare(b, "vi"));
       populateDistrictSelect();
     }
 
@@ -849,7 +865,7 @@
 
     function onSearchInput() {
       if (searchTimer) clearTimeout(searchTimer);
-      searchTimer = setTimeout(applyFilters, 90);
+      searchTimer = setTimeout(applyFilters, 160);
     }
 
     function setDistrictFilter(dist) {
@@ -950,7 +966,7 @@
     }
 
     function buildCardHtml(r, idx, allowEager = false) {
-      const loadingAttr = (allowEager && idx < 6) ? "eager" : "lazy";
+      const loadingAttr = (allowEager && idx < 3) ? "eager" : "lazy";
       const safeId = escapeHtml(r.id);
       const safeVibe = escapeHtml(r.dateVibe || "am-cung");
       const mapsUrl = escapeHtml(getGoogleMapsUrl(r));
@@ -974,7 +990,7 @@
       return `
         <article class="rest-card" onclick="openModal('${safeId}')">
           <div class="card-thumb">
-            <img src="${escapeHtml(r._thumbUrl)}" alt="${escapeHtml(r.name)}" loading="${loadingAttr}" decoding="async" onerror="handleImgError(this,'${safeVibe}')" />
+            <img src="${escapeHtml(r._thumbUrl)}" alt="${escapeHtml(r.name)}" width="400" height="188" loading="${loadingAttr}" decoding="async" onerror="handleImgError(this,'${safeVibe}')" />
             <span class="card-badge-vibe">${verifiedTick}<span>${escapeHtml(r.district)}</span></span>
             ${ratingBadgeHtml}
             ${distBadge}
@@ -1115,9 +1131,12 @@
         ? (panel.classList.toggle("open", forceOpen), forceOpen)
         : panel.classList.toggle("open");
       btn.classList.toggle("active", isOpen);
-      if (isOpen && !userLocation) {
-        const inp = document.getElementById("myLocationInput");
-        if (inp) setTimeout(() => inp.focus(), 60);
+      if (isOpen) {
+        populateStreetsDatalist();
+        if (!userLocation) {
+          const inp = document.getElementById("myLocationInput");
+          if (inp) setTimeout(() => inp.focus(), 60);
+        }
       }
     }
 
@@ -1278,8 +1297,34 @@
       `).join("");
     }
 
-    /* MAP */
-    function toggleMapPanel(forceOpen) {
+    /* MAP (Lazy-loaded Leaflet + single-canvas circle markers for 60fps) */
+    function ensureLeafletLoaded() {
+      if (typeof L !== "undefined") return Promise.resolve();
+      if (leafletLoadPromise) return leafletLoadPromise;
+      leafletLoadPromise = new Promise((resolve, reject) => {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css";
+        document.head.appendChild(css);
+
+        const loadScript = (src, onFail) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.onload = () => resolve();
+          s.onerror = onFail;
+          document.body.appendChild(s);
+        };
+        loadScript("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js", () => {
+          loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", () => {
+            leafletLoadPromise = null;
+            reject(new Error("Không tải được thư viện bản đồ."));
+          });
+        });
+      });
+      return leafletLoadPromise;
+    }
+
+    async function toggleMapPanel(forceOpen) {
       const panel = document.getElementById("mapPanel");
       const btn = document.getElementById("btnToggleMap");
       const isOpen = typeof forceOpen === "boolean"
@@ -1288,6 +1333,17 @@
       btn.classList.toggle("active", isOpen);
       if (isOpen) {
         if (!mapInstance) {
+          const mapEl = document.getElementById("saigonMap");
+          if (mapEl && !mapEl.innerHTML.trim()) {
+            mapEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:13.5px;color:var(--text-muted);">Đang tải bản đồ...</div>`;
+          }
+          try {
+            await ensureLeafletLoaded();
+          } catch (_) {
+            if (mapEl) mapEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:13.5px;color:var(--warn);">Không tải được bản đồ, vui lòng thử lại.</div>`;
+            return;
+          }
+          if (mapEl) mapEl.innerHTML = "";
           initMap();
           updateMapMarkers(currentFilteredList);
         } else {
@@ -1300,7 +1356,7 @@
     }
 
     function initMap() {
-      mapInstance = L.map("saigonMap", { scrollWheelZoom: false }).setView([10.795, 106.685], 12);
+      mapInstance = L.map("saigonMap", { scrollWheelZoom: false, preferCanvas: true }).setView([10.795, 106.685], 12);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap"
@@ -1314,18 +1370,19 @@
     }
 
     function createRestaurantMarker(r) {
-      const icon = L.divIcon({
-        className: "custom-pin",
-        html: `<div style="background:#9F2B36;color:#fff;font-weight:700;font-size:11px;padding:2px 6px;border-radius:6px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(28,25,23,0.28);white-space:nowrap;">${escapeHtml(r._ratingFmt)}★</div>`,
-        iconSize: [42, 22],
-        iconAnchor: [21, 11]
-      });
-      const marker = L.marker([r.lat, r.lng], { icon }).addTo(markersLayer);
-      marker.bindPopup(`
+      const marker = L.circleMarker([r.lat, r.lng], {
+        radius: 7,
+        fillColor: "#9F2B36",
+        color: "#FFFFFF",
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 0.92
+      }).addTo(markersLayer);
+      marker.bindPopup(() => `
         <div style="font-family:'Be Vietnam Pro',sans-serif;min-width:190px;">
           <div style="font-size:11px;color:#78716C;">${escapeHtml(r.district)} · ${escapeHtml(r.category)}</div>
           <div style="font-family:'Lora',serif;font-size:14px;font-weight:700;margin:2px 0 4px;">${escapeHtml(r.name)}</div>
-          <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:8px;">${escapeHtml(r._cleanPrice)} · ★ ${escapeHtml(r._ratingFmt)}</div>
+          <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:8px;">${escapeHtml(r._cleanPrice)}${Number(r.rating) > 0 ? ` · ★ ${escapeHtml(r._ratingFmt)}` : ""}</div>
           <button onclick="openModal('${escapeHtml(r.id)}')" style="width:100%;padding:6px 10px;background:#1C1917;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;">Xem chi tiết</button>
         </div>
       `);
@@ -1344,13 +1401,14 @@
         userMarker = null;
       }
       if (userLocation && mapInstance) {
-        const uIcon = L.divIcon({
-          className: "user-pin",
-          html: `<div style="background:#1D4ED8;color:#fff;font-weight:700;font-size:11px;padding:3px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 8px rgba(29,78,216,0.45);white-space:nowrap;">Bạn ở đây</div>`,
-          iconSize: [78, 24],
-          iconAnchor: [39, 12]
-        });
-        userMarker = L.marker([userLocation.lat, userLocation.lng], { icon: uIcon, zIndexOffset: 1000 }).addTo(mapInstance);
+        userMarker = L.circleMarker([userLocation.lat, userLocation.lng], {
+          radius: 9,
+          fillColor: "#1D4ED8",
+          color: "#FFFFFF",
+          weight: 2.5,
+          opacity: 1,
+          fillOpacity: 1
+        }).bindPopup("<strong>Vị trí của bạn</strong>").addTo(mapInstance);
         bounds.push([userLocation.lat, userLocation.lng]);
       }
       list.forEach(r => {
@@ -1364,10 +1422,11 @@
       }
     }
 
-    function focusOnMap(id) {
+    async function focusOnMap(id) {
       const r = RESTAURANT_BY_ID.get(id);
       if (!r) return;
-      toggleMapPanel(true);
+      await toggleMapPanel(true);
+      if (!mapInstance) return;
       setTimeout(() => {
         document.getElementById("saigonMap").scrollIntoView({ behavior: "smooth", block: "center" });
         mapInstance.setView([r.lat, r.lng], 16, { animate: true });
@@ -1443,7 +1502,7 @@
         ${closedAlert}
         ${movedAlert}
         <div class="modal-hero">
-          <img class="modal-hero-img" src="${escapeHtml(r._thumbUrl)}" alt="${escapeHtml(r.name)}" onerror="handleImgError(this,'${safeVibe}')" />
+          <img class="modal-hero-img" src="${escapeHtml(r._heroUrl || r._thumbUrl)}" alt="${escapeHtml(r.name)}" loading="eager" decoding="async" onerror="handleImgError(this,'${safeVibe}')" />
           <div class="modal-meta-list">
             <div class="modal-tags">
               <span class="meta-tag">${escapeHtml(r.district)}</span>
@@ -1565,12 +1624,6 @@
     window.addEventListener("DOMContentLoaded", () => {
       initPrecomputedData();
       applyFilters();
-      if ("IntersectionObserver" in window) {
-        const obs = new IntersectionObserver(entries => {
-          if (entries[0] && entries[0].isIntersecting) renderNextPage();
-        }, { rootMargin: "280px" });
-        obs.observe(document.getElementById("loadMoreWrap"));
-      }
     });
   </script>
 </body>
