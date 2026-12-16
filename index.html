@@ -1360,11 +1360,24 @@
 
     function initMap() {
       mapInstance = L.map("saigonMap", { scrollWheelZoom: false, preferCanvas: true }).setView([10.795, 106.685], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        subdomains: "abcd",
-        maxZoom: 20,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      const primaryTiles = L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", {
+        subdomains: "abc",
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
       }).addTo(mapInstance);
+      let tileErrors = 0;
+      let fallbackActive = false;
+      primaryTiles.on("tileerror", () => {
+        tileErrors += 1;
+        if (!fallbackActive && tileErrors >= 3) {
+          fallbackActive = true;
+          mapInstance.removeLayer(primaryTiles);
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 19,
+            attribution: "Tiles &copy; Esri"
+          }).addTo(mapInstance);
+        }
+      });
       markersLayer = L.layerGroup().addTo(mapInstance);
       mapInstance.on("click", e => {
         const { lat, lng } = e.latlng;
