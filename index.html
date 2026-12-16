@@ -915,10 +915,21 @@
         toggleNearMePanel(true);
       }
 
+      const matchesBudget = r => {
+        if (currentBudget === "all") return true;
+        const minP = Number(r.minPrice) || 0;
+        const maxP = Number(r.maxPrice) || minP;
+        const midP = (minP + maxP) / 2;
+        if (currentBudget === "duoi-200k") return r.budgetTier === "duoi-200k" || midP <= 200000 || (minP > 0 && minP <= 150000);
+        if (currentBudget === "200k-400k") return r.budgetTier === "200k-400k" || (maxP >= 200000 && minP <= 400000);
+        if (currentBudget === "tren-400k") return r.budgetTier === "tren-400k" || maxP > 400000;
+        return r.budgetTier === currentBudget;
+      };
+
       const filtered = RESTAURANTS.filter(r => {
         if (currentDistrict !== "all" && r.district !== currentDistrict) return false;
         if (currentVibe !== "all" && r.dateVibe !== currentVibe) return false;
-        if (currentBudget !== "all" && r.budgetTier !== currentBudget) return false;
+        if (!matchesBudget(r)) return false;
         if (q && !matchesVietnameseWords(r._searchHay, q, r._searchFold)) return false;
         return true;
       });

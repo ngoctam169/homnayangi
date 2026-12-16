@@ -304,8 +304,8 @@ export function inferDateCategory(name, vibe, cuisineHint = '') {
 
 export function inferBudgetTier(minPrice, maxPrice) {
   const mid = (Number(minPrice) + Number(maxPrice)) / 2;
-  if (mid < 180000) return 'duoi-200k';
-  if (mid <= 390000) return '200k-400k';
+  if (mid <= 200000) return 'duoi-200k';
+  if (mid <= 400000) return '200k-400k';
   return 'tren-400k';
 }
 
