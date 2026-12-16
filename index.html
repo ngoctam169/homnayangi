@@ -639,15 +639,45 @@
       img.src = img.src === fallback ? FALLBACK_THUMB : fallback;
     }
 
-    function matchesVietnameseWords(hay, query) {
-      const escaped = (query || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (!escaped) return true;
-      try {
-        const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu");
-        return re.test(hay);
-      } catch (_) {
-        return hay.toLowerCase().includes(query.toLowerCase());
+    function stripVietnameseAccents(value) {
+      return String(value || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
+    }
+
+    function hasVietnameseDiacritics(value) {
+      return /[\u0300-\u036fđĐ]/.test(String(value || "").normalize("NFD"));
+    }
+
+    function matchesVietnameseWords(hay, query, foldedHay) {
+      const tokens = String(query || "").trim().split(/\s+/).filter(Boolean);
+      if (!tokens.length) return true;
+      const rawHay = String(hay || "");
+      const normHay = typeof foldedHay === "string" ? foldedHay : stripVietnameseAccents(rawHay);
+
+      for (const tok of tokens) {
+        const useExactAccent = hasVietnameseDiacritics(tok);
+        const target = useExactAccent ? rawHay : normHay;
+        const needle = useExactAccent ? tok : stripVietnameseAccents(tok);
+        const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (!escaped) continue;
+        try {
+          if (useExactAccent || needle.length <= 2) {
+            // Prefix-word match: "bee"/"bò"/"ốc"/"b6"/"q3" matches start of any word
+            const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}`, "iu");
+            if (!re.test(target)) return false;
+          } else {
+            // Substring match for >=3-char unaccented terms: "bee"->"Beefsteak", "steak"->"Beefsteak", "koko"->"Kokoria"
+            if (!target.includes(needle)) return false;
+          }
+        } catch (_) {
+          if (!target.toLowerCase().includes(needle.toLowerCase())) return false;
+        }
       }
+      return true;
     }
 
     function formatShortPrice(priceRange) {
@@ -759,10 +789,13 @@
         r._detailRevCount = Number(r.detailRevCount) || 0;
         r._distanceKm = null;
         r._distanceShort = "";
+        const distShort = /^Quận (\d+)$/.test(r.district || "") ? `q${r.district.replace(/\D+/g, "")} q.${r.district.replace(/\D+/g, "")}` : "";
         r._searchHay = [
-          r.name, r.category, r.district, r.street, r.address,
+          r.name, r.category, r.district, distShort, r.street, r.address,
           ...(r.signatureDishes || []), r.firstGood || ""
         ].join(" | ");
+        r._searchFold = stripVietnameseAccents(r._searchHay);
+        r._nameFold = stripVietnameseAccents(r.name);
 
         if (r.street) {
           const stKey = r.street.toLowerCase();
@@ -867,7 +900,7 @@
         if (currentDistrict !== "all" && r.district !== currentDistrict) return false;
         if (currentVibe !== "all" && r.dateVibe !== currentVibe) return false;
         if (currentBudget !== "all" && r.budgetTier !== currentBudget) return false;
-        if (q && !matchesVietnameseWords(r._searchHay, q)) return false;
+        if (q && !matchesVietnameseWords(r._searchHay, q, r._searchFold)) return false;
         return true;
       });
 
@@ -878,8 +911,8 @@
         if (aClosed !== bClosed) return aClosed - bClosed;
 
         if (q) {
-          const aName = matchesVietnameseWords(a.name, q) ? 1 : 0;
-          const bName = matchesVietnameseWords(b.name, q) ? 1 : 0;
+          const aName = matchesVietnameseWords(a.name, q, a._nameFold) ? 1 : 0;
+          const bName = matchesVietnameseWords(b.name, q, b._nameFold) ? 1 : 0;
           if (aName !== bName) return bName - aName;
         }
         if (sort === "distance-asc") return (a._distanceKm ?? 9999) - (b._distanceKm ?? 9999);
