@@ -23,17 +23,20 @@ const FORCED_DISTRICT = (process.env.SYNC_DISCOVER_DISTRICT || '').trim();
 export const ROTATING_DISTRICTS = [
   { name: 'Quận 1', slug: 'quan-1', query: 'nhà hàng hẹn hò bistro steak ốc ngon Quận 1 TP.HCM' },
   { name: 'Quận 3', slug: 'quan-3', query: 'nhà hàng hẹn hò bistro beefsteak pasta Quận 3 TP.HCM' },
-  { name: 'Quận 4', slug: 'quan-4', query: 'quán ốc ngon bistro hẹn hò Quận 4 TP.HCM' },
-  { name: 'Quận 5', slug: 'quan-5', query: 'nhà hàng dimsum hẹn hò ấm cúng Quận 5 TP.HCM' },
+  { name: 'Quận 4', slug: 'quan-4', query: 'quán ốc ngon sushi bistro hẹn hò Quận 4 TP.HCM' },
+  { name: 'Quận 5', slug: 'quan-5', query: 'nhà hàng dimsum lẩu hẹn hò ấm cúng Quận 5 TP.HCM' },
   { name: 'Quận 6', slug: 'quan-6', query: 'nhà hàng dimsum sushi chay hẹn hò Quận 6 TP.HCM' },
-  { name: 'Quận 10', slug: 'quan-10', query: 'nhà hàng hẹn hò gà rán hàn quốc steak lẩu Quận 10 TP.HCM' },
-  { name: 'Bình Thạnh', slug: 'binh-thanh', query: 'nhà hàng hẹn hò sushi nướng đồ hàn bistro Quận Bình Thạnh TP.HCM' },
-  { name: 'Phú Nhuận', slug: 'phu-nhuan', query: 'nhà hàng hẹn hò steak sushi dimsum Quận Phú Nhuận TP.HCM' },
+  { name: 'Quận 7', slug: 'quan-7', query: 'nhà hàng hẹn hò Phú Mỹ Hưng steak bistro nướng hàn Quận 7 TP.HCM' },
+  { name: 'Quận 10', slug: 'quan-10', query: 'nhà hàng hẹn hò gà rán hàn quốc steak lẩu ốc Quận 10 TP.HCM' },
+  { name: 'Quận 11', slug: 'quan-11', query: 'nhà hàng dimsum lẩu nướng hẹn hò Quận 11 TP.HCM' },
+  { name: 'Bình Thạnh', slug: 'binh-thanh', query: 'nhà hàng hẹn hò sushi nướng đồ hàn rooftop Quận Bình Thạnh TP.HCM' },
+  { name: 'Phú Nhuận', slug: 'phu-nhuan', query: 'nhà hàng hẹn hò steak sushi dimsum rooftop Quận Phú Nhuận TP.HCM' },
   { name: 'Gò Vấp', slug: 'go-vap', query: 'nhà hàng hẹn hò steak nướng chill bánh mì chảo Quận Gò Vấp TP.HCM' },
   { name: 'Tân Bình', slug: 'tan-binh', query: 'nhà hàng hẹn hò sushi nướng lẩu bistro Quận Tân Bình TP.HCM' },
   { name: 'Tân Phú', slug: 'tan-phu', query: 'nhà hàng hẹn hò nướng lẩu steak Quận Tân Phú TP.HCM' },
   { name: 'Bình Tân', slug: 'binh-tan', query: 'nhà hàng hẹn hò khu Tên Lửa sushi lẩu nướng Quận Bình Tân TP.HCM' },
-  { name: 'Thảo Điền', slug: 'thao-dien', query: 'nhà hàng hẹn hò lãng mạn bistro wine bar Thảo Điền TP.HCM' },
+  { name: 'Thảo Điền', slug: 'thao-dien', query: 'nhà hàng hẹn hò lãng mạn bistro wine bar ven sông Thảo Điền TP.HCM' },
+  { name: 'Thủ Đức', slug: 'thu-duc', query: 'nhà hàng hẹn hò Gigamall Estella Place lẩu nướng cafe TP. Thủ Đức TP.HCM' },
 ];
 
 export const BUCKET_SLUGS = Object.fromEntries(ROTATING_DISTRICTS.map((d) => [d.name, d.slug]));
@@ -113,13 +116,16 @@ export function detectDistrictFromAddress(address) {
     ['Quận 4', /quận 4\b|q\.?\s*4\b|district 4\b/i],
     ['Quận 5', /quận 5\b|q\.?\s*5\b|district 5\b/i],
     ['Quận 6', /quận 6\b|q\.?\s*6\b|district 6\b/i],
+    ['Quận 7', /quận 7\b|q\.?\s*7\b|district 7\b/i],
     ['Quận 10', /quận 10\b|q\.?\s*10\b|district 10\b/i],
+    ['Quận 11', /quận 11\b|q\.?\s*11\b|district 11\b/i],
     ['Bình Thạnh', /bình thạnh/i],
     ['Phú Nhuận', /phú nhuận/i],
     ['Gò Vấp', /gò vấp/i],
     ['Tân Bình', /tân bình/i],
     ['Tân Phú', /tân phú/i],
     ['Bình Tân', /bình tân/i],
+    ['Thủ Đức', /thủ đức/i],
   ].find(([, re]) => re.test(s));
   return match ? match[0] : '';
 }

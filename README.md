@@ -10,8 +10,8 @@
 ## Cấu trúc mã nguồn
 
 - `index.html`: Giao diện gọn nhẹ 2 hàng lọc theo phong cách hẹn hò (gồm cả `Vỉa hè ngon`), ngân sách, khu vực; chọn nhanh 1 quán; thực đơn tham khảo xác minh; tìm quán gần vị trí và bản đồ Leaflet.
-- `data.js`: Chỉ mục 116 quán đi date tại 13 khu vực TP.HCM (đã kiểm tra thực tế 2026, loại quán đóng cửa, cập nhật chi nhánh/địa chỉ mới, gồm The B6, Kokoria, Hanuri, Hancook, Busan, Pizza 4P's, Elsol, Haidilao, Beefsteak 100g, Ốc Đào, Ốc Oanh, Chidori...).
-- `details/*.json`: Dữ liệu chi tiết, thực đơn tham khảo xác minh và đánh giá thực tế tách theo 13 khu vực, tải lười khi mở chi tiết từng quán.
+- `data.js`: Chỉ mục 269 quán đi date phủ rộng 16 khu vực TP.HCM (gồm cả TP. Thủ Đức — xác minh thực tế 2026, loại quán đóng cửa, cập nhật địa chỉ mới, gồm đầy đủ Âu/Steak, Hàn Quốc, Nhật/Ramen/Sushi, Lẩu/Dimsum, Thái/Việt, Vỉa hè ngon và Rooftop/Cafe/Brunch).
+- `details/*.json`: Dữ liệu chi tiết, thực đơn tham khảo giá thật và đánh giá tách theo 16 khu vực, tải lười khi mở chi tiết từng quán.
 - `scripts/daily-places-sync.mjs`: Script tự động đối chiếu điểm đánh giá, giờ mở cửa, **tự phát hiện đổi địa chỉ & chuyển quận**, cảnh báo đóng cửa và tìm thêm quán đi date / quán ngon vỉa hè nổi bật.
 - `scripts/verify-data.mjs`: Bộ kiểm thử toàn vẹn dữ liệu, đối chiếu quận/địa chỉ và các lớp bảo vệ XSS/regex.
 - `.github/workflows/daily-places-sync.yml`: Cron job chạy lúc **09:00 sáng (GMT+7)** hằng ngày và tự mở/cập nhật 1 Pull Request (`auto/daily-places-sync`) để duyệt trước khi deploy Vercel.
