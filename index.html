@@ -550,6 +550,7 @@
           <button class="filter-chip" data-vibe="cafe-banh" onclick="setVibeFilter('cafe-banh')">Cafe &amp; Bánh</button>
           <span class="pill-divider" aria-hidden="true"></span>
           <button class="filter-chip budget active" data-budget="all" onclick="setBudgetFilter('all')">Mọi giá</button>
+          <button class="filter-chip budget" data-budget="duoi-100k" onclick="setBudgetFilter('duoi-100k')">&lt; 100k</button>
           <button class="filter-chip budget" data-budget="duoi-200k" onclick="setBudgetFilter('duoi-200k')">&lt; 200k</button>
           <button class="filter-chip budget" data-budget="200k-400k" onclick="setBudgetFilter('200k-400k')">200k–400k</button>
           <button class="filter-chip budget" data-budget="tren-400k" onclick="setBudgetFilter('tren-400k')">&gt; 400k</button>
@@ -970,6 +971,7 @@
         const minP = Number(r.minPrice) || 0;
         const maxP = Number(r.maxPrice) || minP;
         const midP = (minP + maxP) / 2;
+        if (currentBudget === "duoi-100k") return (maxP > 0 && maxP <= 105000) || (midP > 0 && midP <= 95000);
         if (currentBudget === "duoi-200k") return r.budgetTier === "duoi-200k" || midP <= 200000 || (minP > 0 && minP <= 150000);
         if (currentBudget === "200k-400k") return r.budgetTier === "200k-400k" || (maxP >= 200000 && minP <= 400000);
         if (currentBudget === "tren-400k") return r.budgetTier === "tren-400k" || maxP > 400000;

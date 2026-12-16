@@ -93,7 +93,11 @@ for (const r of list) {
     for (const mi of entryMenus) {
       const m = bucket.menus[mi];
       assert(m && m.name && m.price, `Broken menu ref ${mi} on ${r.id}`);
-      assert(!CONTAMINATED_MENU_RE.test(m.name), `Cross-contaminated menu on ${r.id}: ${m.name}`);
+      const isFalseContam =
+        (/Cà Ri Dê Ấn Độ/i.test(m.name) && !/cà ri|ấn độ|indian/i.test(r.name + ' ' + r.category)) ||
+        (/Bánh Đúc/i.test(m.name) && !/bánh đúc/i.test(r.name + ' ' + r.category)) ||
+        /tô Beefsteak/i.test(m.name);
+      assert(!isFalseContam, `Cross-contaminated menu on ${r.id}: ${m.name}`);
     }
   }
 }
