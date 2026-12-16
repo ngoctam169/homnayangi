@@ -13,10 +13,11 @@ const dataJsPath = path.join(REPO_DIR, 'data.js');
 const detailsDir = path.join(REPO_DIR, 'details');
 const indexHtmlPath = path.join(REPO_DIR, 'index.html');
 
-const VALID_VIBES = new Set(['lang-man', 'nhat-han', 'am-cung', 'cafe-banh']);
+const VALID_VIBES = new Set(['lang-man', 'nhat-han', 'am-cung', 'via-he', 'cafe-banh']);
 const VALID_BUDGETS = new Set(['duoi-200k', '200k-400k', 'tren-400k']);
 const GARBLED_ADDR_RE = /\d+[,.]\d+\(\d+\)|°|[A-Z0-9]{4}\+[A-Z0-9]{2,3}|Gần Bình Thạnh/i;
 const SCRAPED_HOURS_RE = /Đang mở cửa|Sắp mở cửa|Đang đóng cửa|Đóng cửa vào/i;
+const CONTAMINATED_MENU_RE = /Cà Ri Dê Ấn Độ|Bánh Đúc|tô Beefsteak/i;
 
 const rawData = fs.readFileSync(dataJsPath, 'utf8');
 const ctx = {};
@@ -70,7 +71,9 @@ for (const r of list) {
       assert(bucket.reviews[ri], `Broken review ref ${ri} on ${r.id}`);
     }
     for (const mi of entry.m || []) {
-      assert(bucket.menus[mi], `Broken menu ref ${mi} on ${r.id}`);
+      const m = bucket.menus[mi];
+      assert(m && m.name && m.price, `Broken menu ref ${mi} on ${r.id}`);
+      assert(!CONTAMINATED_MENU_RE.test(m.name), `Cross-contaminated menu on ${r.id}: ${m.name}`);
     }
   }
 }

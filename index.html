@@ -211,7 +211,7 @@
     .pill-divider { width: 1px; height: 20px; background: var(--border-strong); margin: 0 4px; }
     .filter-chip {
       background: var(--surface-soft); color: var(--text-secondary); border: 1px solid transparent;
-      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
       cursor: pointer; white-space: nowrap; font-family: inherit;
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
@@ -352,6 +352,20 @@
       background: var(--bg); border: 1px solid var(--border); padding: 5px 11px;
       border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--text);
     }
+    .menu-ref-list {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .menu-ref-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    }
+    .menu-ref-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .menu-ref-best {
+      display: inline-block; margin-left: 5px; font-size: 10.5px; font-weight: 700;
+      color: var(--star); background: var(--star-bg); padding: 1px 6px; border-radius: 999px;
+    }
+    .menu-ref-price { font-size: 12.5px; font-weight: 700; color: var(--price); white-space: nowrap; }
+    .menu-disclaimer { font-size: 12px; color: var(--text-muted); margin-bottom: 18px; }
     .highlights-list { padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; max-width: 68ch; }
     .verdict-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
     .verdict-box { padding: 12px 14px; border-radius: 10px; font-size: 13px; }
@@ -396,7 +410,7 @@
       .header-actions .btn-primary, .header-actions .btn-pill { flex: 1; justify-content: center; padding: 8px 10px; font-size: 12.5px; }
       .filter-hub { padding: 14px; margin: 14px 0 18px; }
       .pill-divider { display: none; }
-      .cards-grid, .near-recs-grid, .modal-hero, .verdict-grid { grid-template-columns: minmax(0, 1fr); }
+      .cards-grid, .near-recs-grid, .modal-hero, .verdict-grid, .menu-ref-list { grid-template-columns: minmax(0, 1fr); }
       .cards-grid { gap: 16px; }
       .modal-backdrop { padding: 0; align-items: flex-end; }
       .modal-dialog { border-radius: 20px 20px 0 0; max-height: 92vh; }
@@ -517,6 +531,7 @@
           <button class="filter-chip" data-vibe="lang-man" onclick="setVibeFilter('lang-man')">Âu &amp; Steak</button>
           <button class="filter-chip" data-vibe="nhat-han" onclick="setVibeFilter('nhat-han')">Nhật · Hàn · Nướng</button>
           <button class="filter-chip" data-vibe="am-cung" onclick="setVibeFilter('am-cung')">Á · Việt &amp; Chay</button>
+          <button class="filter-chip" data-vibe="via-he" onclick="setVibeFilter('via-he')">Vỉa hè ngon</button>
           <button class="filter-chip" data-vibe="cafe-banh" onclick="setVibeFilter('cafe-banh')">Cafe &amp; Bánh</button>
           <span class="pill-divider" aria-hidden="true"></span>
           <button class="filter-chip budget active" data-budget="all" onclick="setBudgetFilter('all')">Mọi giá</button>
@@ -581,24 +596,26 @@
     let activeModalReqId = 0;
 
     const VIBE_LABELS = {
-      "lang-man": "Lãng mạn · Âu & Steak",
+      "lang-man": "Âu & Steak",
       "nhat-han": "Nhật · Hàn · Nướng",
-      "am-cung": "Ấm cúng · Á, Việt & Chay",
-      "cafe-banh": "Cafe · Bánh & Dessert"
+      "am-cung": "Á · Việt & Chay",
+      "via-he": "Vỉa hè ngon",
+      "cafe-banh": "Cafe & Bánh"
     };
 
     const VIBE_FALLBACK_IMG = {
-      "lang-man": "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80",
-      "nhat-han": "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=700&q=80",
-      "am-cung": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=700&q=80",
-      "cafe-banh": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80"
+      "lang-man": "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=720&q=80",
+      "nhat-han": "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=720&q=80",
+      "am-cung": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=720&q=80",
+      "via-he": "https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=720&q=80",
+      "cafe-banh": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=720&q=80"
     };
 
     const FALLBACK_THUMB = VIBE_FALLBACK_IMG["am-cung"];
 
     const DISTRICT_ORDER = [
-      "Quận 1", "Quận 3", "Bình Thạnh", "Phú Nhuận", "Gò Vấp",
-      "Tân Bình", "Tân Phú", "Bình Tân", "Quận 5", "Quận 6", "Thảo Điền"
+      "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 10",
+      "Bình Thạnh", "Phú Nhuận", "Gò Vấp", "Tân Bình", "Tân Phú", "Bình Tân", "Thảo Điền"
     ];
 
     function escapeHtml(value) {
@@ -714,7 +731,9 @@
       const entry = data && data.items ? data.items[r.id] : null;
       if (entry) {
         const revPool = Array.isArray(data.reviews) ? data.reviews : [];
+        const menuPool = Array.isArray(data.menus) ? data.menus : [];
         r.reviews = (entry.r || []).map(idx => revPool[idx]).filter(Boolean);
+        r.menu = (entry.m || []).map(idx => menuPool[idx]).filter(Boolean);
         r.highlights = Array.isArray(entry.h) ? entry.h : [];
         if (entry.ms) r.menuSource = entry.ms;
         r._detailRevCount = r.reviews.length;
@@ -1329,14 +1348,21 @@
     function renderModalContent(r, defaultTab, detailState = "ready") {
       const modalBody = document.getElementById("modalBody");
       const revs = Array.isArray(r.reviews) ? r.reviews : [];
+      const menuList = Array.isArray(r.menu) ? r.menu : [];
       const highlights = Array.isArray(r.highlights) ? r.highlights : [];
       const safeId = escapeHtml(r.id);
       const safeVibe = escapeHtml(r.dateVibe || "am-cung");
       const mapsUrl = escapeHtml(getGoogleMapsUrl(r));
       const dirUrl = escapeHtml(getDirectionsUrl(r));
+      const menuSearchUrl = escapeHtml(`https://www.google.com/search?q=${encodeURIComponent(`${r.name} ${r.district} menu giá`)}`);
+      const verifiedDate = r.lastVerifiedAt || r.addressVerifiedAt || "";
 
       const closedAlert = r.closedStatus
-        ? `<div style="background:var(--warn-bg);border:1px solid #F4CACA;color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;font-weight:600;">Cảnh báo từ Google Maps: Quán đang ở trạng thái ${r.closedStatus === "CLOSED_PERMANENTLY" ? "đóng cửa vĩnh viễn" : "tạm ngừng hoạt động"}. Nên kiểm tra lại trước khi đi.</div>`
+        ? `<div style="background:var(--warn-bg);border:1px solid #F4CACA;color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600;">Cảnh báo từ Google Maps: Quán đang ở trạng thái ${r.closedStatus === "CLOSED_PERMANENTLY" ? "đóng cửa vĩnh viễn" : "tạm ngừng hoạt động"}. Nên kiểm tra lại trước khi đi.</div>`
+        : "";
+
+      const movedAlert = r.addressChangedFrom
+        ? `<div style="background:var(--star-bg);border:1px solid #F3D9A4;color:var(--star);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;"><strong>Cập nhật đổi địa chỉ tự động:</strong> Đã chuyển từ "${escapeHtml(r.addressChangedFrom)}" sang địa chỉ mới bên dưới theo Google Maps.</div>`
         : "";
 
       const detailNotice = detailState === "loading"
@@ -1344,6 +1370,21 @@
         : detailState === "error"
           ? `<div style="padding:12px 14px;border-radius:10px;background:var(--star-bg);font-size:13px;color:var(--star);margin-bottom:14px;">Đang hiển thị tóm tắt cục bộ vì không tải được dữ liệu chi tiết.</div>`
           : "";
+
+      const menuBlockHtml = menuList.length
+        ? `
+          <div class="section-label">Thực đơn tham khảo (${menuList.length} món chính)</div>
+          <div class="menu-ref-list">
+            ${menuList.map(m => `
+              <div class="menu-ref-item">
+                <div class="menu-ref-name">${escapeHtml(m.name)}${m.bestSeller ? `<span class="menu-ref-best">Nên thử</span>` : ""}</div>
+                <span class="menu-ref-price tabular">${escapeHtml(m.price)}</span>
+              </div>
+            `).join("")}
+          </div>
+          <div class="menu-disclaimer">${escapeHtml(r.menuSource || "Giá tham khảo tại quán")} · Giá thực tế có thể thay đổi, bấm <a href="${menuSearchUrl}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600;">xem menu mới nhất</a> trước khi đi.</div>
+        `
+        : "";
 
       const revCount = detailState === "ready" ? revs.length : r._detailRevCount;
       const reviewsHtml = revs.length
@@ -1363,6 +1404,7 @@
 
       modalBody.innerHTML = `
         ${closedAlert}
+        ${movedAlert}
         <div class="modal-hero">
           <img class="modal-hero-img" src="${escapeHtml(r._thumbUrl)}" alt="${escapeHtml(r.name)}" onerror="handleImgError(this,'${safeVibe}')" />
           <div class="modal-meta-list">
@@ -1370,15 +1412,16 @@
               <span class="meta-tag">${escapeHtml(r.district)}</span>
               <span class="meta-tag">${escapeHtml(r._vibeLabel)}</span>
               <span class="meta-tag star tabular">★ ${escapeHtml(r._ratingFmt)} (${escapeHtml(r._reviewCountFmt)})</span>
-              ${r.verifiedGmaps ? `<span class="meta-tag verified">Đã xác minh Maps</span>` : ""}
+              ${r.verifiedGmaps ? `<span class="meta-tag verified">Place ID Maps</span>` : ""}
             </div>
             <div><strong>Địa chỉ:</strong> ${escapeHtml(r.address)}</div>
             <div><strong>Mức giá:</strong> <span class="tabular" style="color:var(--price);font-weight:700;">${escapeHtml(r.priceRange)}</span></div>
-            <div><strong>Giờ mở cửa:</strong> <span class="tabular">${escapeHtml(r.hours)}</span>${r.lastVerifiedAt ? ` <span style="color:var(--text-muted);font-size:12px;">· Cập nhật ${escapeHtml(r.lastVerifiedAt)}</span>` : ""}</div>
+            <div><strong>Giờ mở cửa:</strong> <span class="tabular">${escapeHtml(r.hours)}</span>${verifiedDate ? ` <span style="color:var(--text-muted);font-size:12px;">· Xác minh địa chỉ ${escapeHtml(verifiedDate)}</span>` : ""}</div>
             <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
               <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 14px;font-size:12.5px;">Mở Google Maps</a>
               <a href="${dirUrl}" target="_blank" rel="noopener" class="btn-pill" style="padding:7px 14px;font-size:12.5px;">Chỉ đường</a>
-              <button class="btn-pill" style="padding:7px 14px;font-size:12.5px;" onclick="closeModal();focusOnMap('${safeId}')">Xem trên bản đồ</button>
+              <a href="${menuSearchUrl}" target="_blank" rel="noopener" class="btn-pill" style="padding:7px 14px;font-size:12.5px;">Xem menu mới nhất</a>
+              <button class="btn-pill" style="padding:7px 14px;font-size:12.5px;" onclick="closeModal();focusOnMap('${safeId}')">Bản đồ</button>
             </div>
           </div>
         </div>
@@ -1386,11 +1429,12 @@
         ${detailNotice}
 
         <div class="modal-tabs-bar">
-          <button class="modal-tab-btn ${defaultTab === "overview" ? "active" : ""}" data-tab="overview" onclick="switchModalTab('overview')">Tổng quan &amp; Món nên thử</button>
+          <button class="modal-tab-btn ${defaultTab === "overview" ? "active" : ""}" data-tab="overview" onclick="switchModalTab('overview')">Tổng quan &amp; Thực đơn</button>
           <button class="modal-tab-btn ${defaultTab === "reviews" ? "active" : ""}" data-tab="reviews" onclick="switchModalTab('reviews')">Đánh giá thực tế (${revCount})</button>
         </div>
 
         <div class="modal-tab-pane ${defaultTab === "overview" ? "active" : ""}" data-pane="overview">
+          ${menuBlockHtml}
           ${(r.signatureDishes && r.signatureDishes.length) ? `
             <div class="section-label">Món nên gọi khi đi 2 người</div>
             <div class="dishes-wrap">

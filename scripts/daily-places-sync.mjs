@@ -21,24 +21,26 @@ const DRY_RUN = process.env.SYNC_DRY_RUN === 'true' || process.argv.includes('--
 const FORCED_DISTRICT = (process.env.SYNC_DISCOVER_DISTRICT || '').trim();
 
 export const ROTATING_DISTRICTS = [
-  { name: 'Quận 1', slug: 'quan-1', query: 'nhà hàng hẹn hò lãng mạn bistro steak izakaya Quận 1 TP.HCM' },
-  { name: 'Quận 3', slug: 'quan-3', query: 'nhà hàng hẹn hò lãng mạn bistro pasta cafe Quận 3 TP.HCM' },
-  { name: 'Bình Thạnh', slug: 'binh-thanh', query: 'nhà hàng hẹn hò lãng mạn wine bistro sushi Quận Bình Thạnh TP.HCM' },
-  { name: 'Phú Nhuận', slug: 'phu-nhuan', query: 'nhà hàng hẹn hò lãng mạn steak sushi dimsum Quận Phú Nhuận TP.HCM' },
-  { name: 'Gò Vấp', slug: 'go-vap', query: 'nhà hàng hẹn hò steak nướng chill bistro Quận Gò Vấp TP.HCM' },
+  { name: 'Quận 1', slug: 'quan-1', query: 'nhà hàng hẹn hò bistro steak ốc ngon Quận 1 TP.HCM' },
+  { name: 'Quận 3', slug: 'quan-3', query: 'nhà hàng hẹn hò bistro beefsteak pasta Quận 3 TP.HCM' },
+  { name: 'Quận 4', slug: 'quan-4', query: 'quán ốc ngon bistro hẹn hò Quận 4 TP.HCM' },
+  { name: 'Quận 5', slug: 'quan-5', query: 'nhà hàng dimsum hẹn hò ấm cúng Quận 5 TP.HCM' },
+  { name: 'Quận 6', slug: 'quan-6', query: 'nhà hàng dimsum sushi chay hẹn hò Quận 6 TP.HCM' },
+  { name: 'Quận 10', slug: 'quan-10', query: 'nhà hàng hẹn hò gà rán hàn quốc steak lẩu Quận 10 TP.HCM' },
+  { name: 'Bình Thạnh', slug: 'binh-thanh', query: 'nhà hàng hẹn hò sushi nướng đồ hàn bistro Quận Bình Thạnh TP.HCM' },
+  { name: 'Phú Nhuận', slug: 'phu-nhuan', query: 'nhà hàng hẹn hò steak sushi dimsum Quận Phú Nhuận TP.HCM' },
+  { name: 'Gò Vấp', slug: 'go-vap', query: 'nhà hàng hẹn hò steak nướng chill bánh mì chảo Quận Gò Vấp TP.HCM' },
   { name: 'Tân Bình', slug: 'tan-binh', query: 'nhà hàng hẹn hò sushi nướng lẩu bistro Quận Tân Bình TP.HCM' },
   { name: 'Tân Phú', slug: 'tan-phu', query: 'nhà hàng hẹn hò nướng lẩu steak Quận Tân Phú TP.HCM' },
   { name: 'Bình Tân', slug: 'binh-tan', query: 'nhà hàng hẹn hò khu Tên Lửa sushi lẩu nướng Quận Bình Tân TP.HCM' },
-  { name: 'Quận 5', slug: 'quan-5', query: 'nhà hàng dimsum hẹn hò ấm cúng Quận 5 TP.HCM' },
-  { name: 'Quận 6', slug: 'quan-6', query: 'nhà hàng dimsum sushi chay hẹn hò Quận 6 TP.HCM' },
   { name: 'Thảo Điền', slug: 'thao-dien', query: 'nhà hàng hẹn hò lãng mạn bistro wine bar Thảo Điền TP.HCM' },
 ];
 
 export const BUCKET_SLUGS = Object.fromEntries(ROTATING_DISTRICTS.map((d) => [d.name, d.slug]));
 
-// Reject street stalls, drinking spots & fast food from entering the curated date catalog
+// Block generic fastfood chains and noisy drinking joints, while ALLOWING great street/casual date spots (beefsteak, bánh mì chảo, ốc ngon, bò nướng ngói)
 const NON_DATE_BLOCKLIST =
-  /\b(cơm tấm|cơm bình dân|cơm gà|phở bò|phở gà|bún bò|bún riêu|bún mắm|bún đậu|hủ tiếu|bánh mì|xôi mặn|cháo lòng|bánh canh|bánh cuốn|bánh xèo|phá lấu|bánh tráng|quán nhậu|bia hơi|lẩu dê|bò tơ|vú dê|ốc vỉa hè|vỉa hè|bình dân|79k|kfc|lotteria|jollibee|mcdonald|domino|pizza hut|trà sữa mang đi|cà phê mang đi)\b/i;
+  /\b(cơm bình dân|cơm văn phòng|quán nhậu|bia hơi|lẩu dê|bò tơ|vú dê|kfc|lotteria|jollibee|mcdonald|domino|pizza hut|trà sữa mang đi|cà phê mang đi|79k)\b/i;
 
 const DETAIL_FIELD_MASK = [
   'id',
@@ -94,6 +96,57 @@ function normalizeText(s) {
     .trim();
 }
 
+export function cleanFormattedAddress(addr) {
+  return String(addr || '')
+    .replace(/,\s*(?:Việt Nam|Vietnam)$/i, '')
+    .replace(/,\s*\d{5,6}(?=,|$)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function detectDistrictFromAddress(address) {
+  const s = normalizeText(address);
+  if (/thảo điền/i.test(s)) return 'Thảo Điền';
+  const match = [
+    ['Quận 1', /quận 1\b|q\.?\s*1\b|district 1\b/i],
+    ['Quận 3', /quận 3\b|q\.?\s*3\b|district 3\b/i],
+    ['Quận 4', /quận 4\b|q\.?\s*4\b|district 4\b/i],
+    ['Quận 5', /quận 5\b|q\.?\s*5\b|district 5\b/i],
+    ['Quận 6', /quận 6\b|q\.?\s*6\b|district 6\b/i],
+    ['Quận 10', /quận 10\b|q\.?\s*10\b|district 10\b/i],
+    ['Bình Thạnh', /bình thạnh/i],
+    ['Phú Nhuận', /phú nhuận/i],
+    ['Gò Vấp', /gò vấp/i],
+    ['Tân Bình', /tân bình/i],
+    ['Tân Phú', /tân phú/i],
+    ['Bình Tân', /bình tân/i],
+  ].find(([, re]) => re.test(s));
+  return match ? match[0] : '';
+}
+
+function extractHouseToken(address) {
+  const first = String(address || '').split(',')[0] || '';
+  const m = first.match(/\b(\d+[A-Za-z]?(?:\/\d+[A-Za-z]?)*)\b/);
+  return m ? m[1].toLowerCase() : '';
+}
+
+export function hasAddressMoved(oldAddr, newAddr, driftKm) {
+  const cleanNew = cleanFormattedAddress(newAddr);
+  if (!cleanNew || /\d+[,.]\d+\(\d+\)|°|[A-Z0-9]{4}\+[A-Z0-9]{2,3}/i.test(cleanNew)) return false;
+  if (driftKm > 0.15) return true;
+  const oldStreet = normalizeText(inferStreetFromAddress(oldAddr));
+  const newStreet = normalizeText(inferStreetFromAddress(cleanNew));
+  if (oldStreet && newStreet && oldStreet !== newStreet && !oldStreet.includes(newStreet) && !newStreet.includes(oldStreet)) {
+    return true;
+  }
+  const oldHouse = extractHouseToken(oldAddr);
+  const newHouse = extractHouseToken(cleanNew);
+  if (oldHouse && newHouse && oldHouse !== newHouse && driftKm > 0.04) {
+    return true;
+  }
+  return false;
+}
+
 export function isDateWorthyCandidate(name, address) {
   const hay = `${name} ${address}`;
   if (NON_DATE_BLOCKLIST.test(hay)) return false;
@@ -103,6 +156,9 @@ export function isDateWorthyCandidate(name, address) {
 
 export function inferDateVibe(name) {
   const n = normalizeText(name);
+  if (/ốc |bánh mì chảo|bò né|bít tết 100g|beefsteak 100g|nướng ngói|vỉa hè|hẻm/i.test(n)) {
+    return 'via-he';
+  }
   if (/wine|bistro|steak|beefsteak|pasta|mì ý|italian|french|pháp|rooftop|lounge|bar|burger|fine dining|buffet hải sản|premier/i.test(n)) {
     return 'lang-man';
   }
@@ -117,7 +173,10 @@ export function inferDateVibe(name) {
 
 export function inferDateCategory(name, vibe) {
   const n = normalizeText(name);
-  if (/steak|beefsteak/i.test(n)) return 'Steak & Món Âu';
+  if (/ốc /i.test(n)) return 'Ốc Ngon Sài Gòn';
+  if (/bánh mì chảo|bò né/i.test(n)) return 'Bánh Mì Chảo & Bít Tết';
+  if (/nướng ngói/i.test(n)) return 'Nướng Ngói Vỉa Hè';
+  if (/steak|beefsteak|bít tết/i.test(n)) return 'Steak & Món Âu';
   if (/wine|bistro/i.test(n)) return 'Wine Bar & Bistro';
   if (/pasta|mì ý|italian/i.test(n)) return 'Ẩm thực Ý & Pasta';
   if (/sushi|sashimi|omakase/i.test(n)) return 'Sushi & Sashimi Nhật Bản';
@@ -130,6 +189,7 @@ export function inferDateCategory(name, vibe) {
   if (/bakery|bakeshop|bánh|dessert|bingsu/i.test(n)) return 'Tiệm bánh & Tráng miệng';
   if (/cafe|café|coffee|cà phê|matcha|trà/i.test(n)) return 'Cafe & Trà hẹn hò';
   if (vibe === 'lang-man') return 'Nhà hàng Âu & Hẹn hò';
+  if (vibe === 'via-he') return 'Quán ngon vỉa hè';
   return 'Nhà hàng ẩm thực hẹn hò';
 }
 
@@ -177,7 +237,7 @@ export function parsePriceInfo(place) {
 export function inferStreetFromAddress(address) {
   const firstSegment = String(address || '').split(',')[0] || '';
   const cleaned = firstSegment
-    .replace(/^(?:Số\s+)?\d+[A-Za-z0-9/\\-]*\s+/i, '')
+    .replace(/^(?:Tầng\s+[^,]+,\s*)?(?:Số\s+)?\d+[A-Za-z0-9/\\-]*\s+/i, '')
     .replace(/^(?:Đường|Đ\.)\s+/i, '')
     .trim();
   return cleaned && cleaned.length >= 3 ? cleaned : 'Trung Tâm';
@@ -333,7 +393,7 @@ async function lookupPlaceIdFree(queryText, lat, lng) {
     body.locationBias = {
       circle: {
         center: { latitude: lat, longitude: lng },
-        radius: 1200,
+        radius: 1500,
       },
     };
   }
@@ -394,22 +454,32 @@ function mergeReviewsIntoDetail(detail, incomingReviews) {
   return fresh.length;
 }
 
-function buildMarkdownReport({ runDate, stats, updatedRows, closedRows, addedRows, errorRows, districtName }) {
+function buildMarkdownReport({ runDate, stats, updatedRows, movedRows, closedRows, addedRows, errorRows, districtName }) {
   const lines = [
     `## Báo cáo đồng bộ quán đi date hằng ngày (${runDate})`,
     '',
-    `- **Đã kiểm tra:** ${stats.checked} quán · **Có thay đổi:** ${updatedRows.length} · **Quán date mới:** ${addedRows.length} · **Phát hiện đóng cửa:** ${closedRows.length} · **Lỗi API:** ${errorRows.length}`,
+    `- **Đã kiểm tra:** ${stats.checked} quán · **Cập nhật:** ${updatedRows.length} · **Đổi địa chỉ:** ${movedRows.length} · **Quán mới:** ${addedRows.length} · **Đóng cửa:** ${closedRows.length} · **Lỗi API:** ${errorRows.length}`,
     `- **Khu vực tìm quán mới hôm nay:** ${districtName}`,
     `- **Quota API đã dùng:** ${stats.billableCalls} billable calls (Details: ${stats.detailCalls}, Discovery: ${stats.discoveryCalls}) + ${stats.freeIdLookups} free ID-only lookups`,
     '',
   ];
 
+  if (movedRows.length) {
+    lines.push('### Cảnh báo quán ĐÃ ĐỔI ĐỊA CHỈ trên Google Maps', '');
+    lines.push('| Quán | Địa chỉ cũ | Địa chỉ mới (Google Maps) |');
+    lines.push('| :--- | :--- | :--- |');
+    for (const row of movedRows) {
+      lines.push(`| ${row.name} | ${row.oldAddress} | ${row.newAddress} |`);
+    }
+    lines.push('');
+  }
+
   if (closedRows.length) {
     lines.push('### Cảnh báo quán tạm đóng / đóng cửa vĩnh viễn', '');
-    lines.push('| Quán | Khu vực | Trạng thái |');
-    lines.push('| :--- | :--- | :--- |');
+    lines.push('| Quán | Khu vực | Trạng thái | Ghi chú |');
+    lines.push('| :--- | :--- | :--- | :--- |');
     for (const row of closedRows) {
-      lines.push(`| ${row.name} | ${row.district} | \`${row.status}\` |`);
+      lines.push(`| ${row.name} | ${row.district} | \`${row.status}\` | ${row.note || 'Cần kiểm tra chi nhánh khác'} |`);
     }
     lines.push('');
   }
@@ -461,6 +531,7 @@ export async function runDailySync() {
 
   const stats = { checked: 0, billableCalls: 0, detailCalls: 0, discoveryCalls: 0, freeIdLookups: 0 };
   const updatedRows = [];
+  const movedRows = [];
   const closedRows = [];
   const addedRows = [];
   const errorRows = [];
@@ -525,16 +596,49 @@ export async function runDailySync() {
         }
       }
 
+      // Live address & GPS relocation detection (heals stale addresses automatically!)
+      let nextLat = r.lat;
+      let nextLng = r.lng;
+      let driftKm = 0;
       if (Number.isFinite(details?.location?.latitude) && Number.isFinite(details?.location?.longitude)) {
-        const nextLat = Number(details.location.latitude.toFixed(6));
-        const nextLng = Number(details.location.longitude.toFixed(6));
-        if (nextLat >= 10.6 && nextLat <= 10.95 && nextLng >= 106.45 && nextLng <= 106.9) {
-          if (haversineKm(r.lat, r.lng, nextLat, nextLng) > 0.08) {
-            r.lat = nextLat;
-            r.lng = nextLng;
-            changed = true;
-          }
+        const candLat = Number(details.location.latitude.toFixed(6));
+        const candLng = Number(details.location.longitude.toFixed(6));
+        if (candLat >= 10.6 && candLat <= 10.95 && candLng >= 106.45 && candLng <= 106.9) {
+          driftKm = haversineKm(r.lat, r.lng, candLat, candLng);
+          nextLat = candLat;
+          nextLng = candLng;
         }
+      }
+
+      const liveAddress = cleanFormattedAddress(details?.formattedAddress || '');
+      if (liveAddress && details?.businessStatus !== 'CLOSED_PERMANENTLY' && hasAddressMoved(r.address, liveAddress, driftKm)) {
+        const oldAddress = r.address;
+        const detectedDistrict = detectDistrictFromAddress(liveAddress);
+        const oldBucket = r.detailBucket || BUCKET_SLUGS[r.district] || 'binh-thanh';
+
+        r.addressChangedFrom = oldAddress;
+        r.address = liveAddress;
+        r.street = inferStreetFromAddress(liveAddress);
+        r.lat = nextLat;
+        r.lng = nextLng;
+
+        if (detectedDistrict && BUCKET_SLUGS[detectedDistrict] && detectedDistrict !== r.district) {
+          const nextBucket = BUCKET_SLUGS[detectedDistrict];
+          buckets[nextBucket] ??= {};
+          if (buckets[oldBucket]?.[r.id]) {
+            buckets[nextBucket][r.id] = buckets[oldBucket][r.id];
+            delete buckets[oldBucket][r.id];
+          }
+          r.district = detectedDistrict;
+          r.detailBucket = nextBucket;
+        }
+
+        movedRows.push({ name: r.name, oldAddress, newAddress: liveAddress });
+        changed = true;
+      } else if (driftKm > 0.08) {
+        r.lat = nextLat;
+        r.lng = nextLng;
+        changed = true;
       }
 
       const freshHours = formatOpeningHours(details?.regularOpeningHours?.weekdayDescriptions);
@@ -553,7 +657,17 @@ export async function runDailySync() {
           r.closedStatus = details.businessStatus;
           changed = true;
         }
-        closedRows.push({ name: r.name, district: r.district, status: details.businessStatus });
+        let branchNote = 'Kiểm tra xóa hoặc đổi sang chi nhánh khác';
+        if (details.businessStatus === 'CLOSED_PERMANENTLY') {
+          try {
+            stats.freeIdLookups += 1;
+            const altPid = await lookupPlaceIdFree(`${r.name} TP.HCM`);
+            if (altPid && altPid !== placeId) {
+              branchNote = `Có khả năng đổi địa chỉ / chi nhánh khác (\`${altPid}\`)`;
+            }
+          } catch {}
+        }
+        closedRows.push({ name: r.name, district: r.district, status: details.businessStatus, note: branchNote });
       } else if (r.closedStatus) {
         delete r.closedStatus;
         changed = true;
@@ -572,6 +686,7 @@ export async function runDailySync() {
 
       r.verifiedGmaps = true;
       r.lastVerifiedAt = runDate;
+      r.addressVerifiedAt = runDate;
 
       if (changed) {
         updatedRows.push({
@@ -588,7 +703,7 @@ export async function runDailySync() {
     }
   }
 
-  // 2. Discover new high-rated date spots in 1 rotating district (1 billable call)
+  // 2. Discover new high-rated date spots (including top-rated street gems!) in 1 rotating district
   const districtConfig =
     ROTATING_DISTRICTS.find((d) => d.name === FORCED_DISTRICT || d.slug === FORCED_DISTRICT) ||
     ROTATING_DISTRICTS[state.districtCursor % ROTATING_DISTRICTS.length];
@@ -608,7 +723,7 @@ export async function runDailySync() {
         if (addedRows.length >= MAX_NEW_PER_RUN) break;
         const pid = p?.id;
         const name = (p?.displayName?.text || '').trim();
-        const address = (p?.formattedAddress || '').trim();
+        const address = cleanFormattedAddress(p?.formattedAddress || '');
         const lat = Number(p?.location?.latitude);
         const lng = Number(p?.location?.longitude);
         const rating = Number(p?.rating || 0);
@@ -621,7 +736,6 @@ export async function runDailySync() {
         if (knownPlaceIds.has(pid) || knownNames.has(normalizeText(name))) continue;
         if (lat < 10.6 || lat > 10.95 || lng < 106.45 || lng > 106.9) continue;
 
-        // Require the formattedAddress to actually belong to the searched district (prevents wrong-district pollution)
         const distToken = districtConfig.name === 'Thảo Điền' ? 'thảo điền' : districtConfig.name.toLowerCase();
         if (!normalizeText(address).includes(distToken)) continue;
 
@@ -635,14 +749,14 @@ export async function runDailySync() {
         const newId = `gp-${districtConfig.slug}-${pid.slice(-8).toLowerCase()}`;
         const dateVibe = inferDateVibe(name);
         const priceInfo = parsePriceInfo(p) || {
-          minPrice: 180000,
-          maxPrice: 320000,
-          priceRange: '180.000 - 320.000 đ/người',
+          minPrice: 120000,
+          maxPrice: 280000,
+          priceRange: '120.000 - 280.000 đ/người',
           budgetTier: '200k-400k',
         };
         const revs = mapPlacesReviews(p.reviews);
-        const firstGood = revs.find((rv) => rv.type === 'good')?.text || 'Không gian chỉn chu, đánh giá cao trên Google Maps cho buổi hẹn hò.';
-        const firstBad = revs.find((rv) => rv.type === 'bad')?.text || 'Tối cuối tuần thường đông, nên đặt bàn trước.';
+        const firstGood = revs.find((rv) => rv.type === 'good')?.text || 'Đánh giá cao trên Google Maps, món ăn chất lượng cho buổi hẹn hò.';
+        const firstBad = revs.find((rv) => rv.type === 'bad')?.text || 'Tối cuối tuần thường đông, nên kiểm tra giờ mở cửa hoặc đặt bàn trước.';
 
         const record = {
           id: newId,
@@ -662,9 +776,11 @@ export async function runDailySync() {
           signatureDishes: [],
           url: p.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${pid}`,
           verifiedGmaps: true,
+          addressVerifiedAt: runDate,
           firstGood: firstGood.slice(0, 180),
           firstBad: firstBad.slice(0, 180),
           detailRevCount: revs.length,
+          menuCount: 0,
           detailBucket: districtConfig.slug,
           lastVerifiedAt: runDate,
         };
@@ -679,7 +795,7 @@ export async function runDailySync() {
         buckets[districtConfig.slug][newId] = {
           reviews: revs,
           menus: [],
-          highlights: [`Được xác minh tự động qua Google Places ngày ${runDate} (${rating.toFixed(1)}★ · ${reviewCount} đánh giá).`],
+          highlights: [`Xác minh tự động địa chỉ & trạng thái qua Google Places ngày ${runDate} (${rating.toFixed(1)}★ · ${reviewCount} đánh giá).`],
           menuSource: 'Google Maps (Auto Verified)',
         };
 
@@ -704,6 +820,7 @@ export async function runDailySync() {
     runDate,
     stats,
     updatedRows,
+    movedRows,
     closedRows,
     addedRows,
     errorRows,
@@ -724,6 +841,7 @@ export async function runDailySync() {
     totalRestaurants: restaurants.length,
     checked: stats.checked,
     updatedCount: updatedRows.length,
+    movedCount: movedRows.length,
     addedCount: addedRows.length,
     closedCount: closedRows.length,
     errorCount: errorRows.length,
