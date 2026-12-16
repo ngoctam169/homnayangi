@@ -7,26 +7,25 @@ on:
   workflow_dispatch:
     inputs:
       batch_size:
-        description: 'Số quán kiểm tra mỗi lượt (mặc định 15)'
+        description: 'Số quán kiểm tra mỗi lượt (mặc định 12)'
         required: false
-        default: '15'
+        default: '12'
       max_new:
         description: 'Số quán date mới tối đa thêm mỗi lượt (mặc định 2)'
         required: false
         default: '2'
       discover_district:
-        description: 'Chỉ định quận cần tìm quán mới (để trống = xoay vòng)'
+        description: 'Chỉ định quận cần tìm quán mới (để trống = xoay vòng 16 khu vực)'
         required: false
         default: ''
       dry_run:
-        description: 'Chạy thử không ghi file / không tạo PR'
+        description: 'Chạy thử không ghi file / không push main'
         type: boolean
         required: false
         default: false
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: homnayangi-daily-sync
@@ -40,72 +39,42 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: main
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Check GOOGLE_PLACES_API_KEY secret
-        id: check_key
-        env:
-          HAS_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY != '' }}
-        run: |
-          if [ "$HAS_KEY" != "true" ]; then
-            {
-              echo "## Chưa cấu hình \`GOOGLE_PLACES_API_KEY\`"
-              echo ""
-              echo "Để bật đồng bộ tự động lúc **09:00 sáng mỗi ngày**, thêm secret tại **Settings → Secrets and variables → Actions → New repository secret**:"
-              echo "- **Name:** \`GOOGLE_PLACES_API_KEY\`"
-              echo "- **Value:** Google Cloud API Key đã bật **Places API (New)** (giới hạn mặc định 20 calls/ngày ≈ 600 calls/tháng, nằm trong gói miễn phí 1.000 calls/tháng)."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Run Google Places daily sync
-        if: steps.check_key.outputs.configured == 'true'
+      - name: Run daily date spots sync (Google Places or Free OpenStreetMap)
         env:
           GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
-          SYNC_BATCH_SIZE: ${{ inputs.batch_size || '15' }}
+          SYNC_BATCH_SIZE: ${{ inputs.batch_size || '12' }}
           SYNC_MAX_NEW: ${{ inputs.max_new || '2' }}
           SYNC_DISCOVER_DISTRICT: ${{ inputs.discover_district || '' }}
           SYNC_DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: node scripts/daily-places-sync.mjs
 
       - name: Verify data integrity and security guards
-        if: steps.check_key.outputs.configured == 'true'
         run: node scripts/verify-data.mjs
 
       - name: Append sync report to job summary
-        if: steps.check_key.outputs.configured == 'true' && hashFiles('data/last-sync-report.md') != ''
+        if: hashFiles('data/last-sync-report.md') != ''
         run: cat data/last-sync-report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open or update rolling Pull Request
-        if: steps.check_key.outputs.configured == 'true' && inputs.dry_run != true
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Auto-commit and push directly to main for Vercel deploy
+        if: inputs.dry_run != true
         run: |
           if [ -z "$(git status --porcelain data.js details data)" ]; then
             echo "Không có thay đổi dữ liệu trong lượt chạy hôm nay."
             exit 0
           fi
 
-          BRANCH="auto/daily-places-sync"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git checkout -B "$BRANCH"
           git add data.js details data
           RUN_DATE=$(date -u +%Y-%m-%d)
-          git commit -m "chore(data): daily Google Places date spots sync (${RUN_DATE})"
-          git push --force-with-lease origin "$BRANCH"
-
-          TITLE="chore(data): Cập nhật dữ liệu quán đi date (${RUN_DATE})"
-          EXISTING_PR=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING_PR" ]; then
-            gh pr edit "$EXISTING_PR" --title "$TITLE" --body-file data/last-sync-report.md
-          else
-            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file data/last-sync-report.md
-          fi
+          git commit -m "chore(data): auto daily Saigon date spots sync (${RUN_DATE})"
+          git pull --rebase origin main
+          git push origin main

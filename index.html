@@ -934,12 +934,16 @@
         ? `<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="#86EFAC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" title="Đã xác minh Place ID Google Maps"><polyline points="20 6 9 17 4 12"/></svg>`
         : "";
 
+      const ratingBadgeHtml = Number(r.rating) > 0
+        ? `<span class="card-badge-rating tabular"><span class="star">&#9733;</span> ${escapeHtml(r._ratingFmt)} <small>(${escapeHtml(r._reviewCompact)})</small></span>`
+        : `<span class="card-badge-rating tabular">Mới thêm</span>`;
+
       return `
         <article class="rest-card" onclick="openModal('${safeId}')">
           <div class="card-thumb">
             <img src="${escapeHtml(r._thumbUrl)}" alt="${escapeHtml(r.name)}" loading="${loadingAttr}" decoding="async" onerror="handleImgError(this,'${safeVibe}')" />
             <span class="card-badge-vibe">${verifiedTick}<span>${escapeHtml(r.district)}</span></span>
-            <span class="card-badge-rating tabular"><span class="star">&#9733;</span> ${escapeHtml(r._ratingFmt)} <small>(${escapeHtml(r._reviewCompact)})</small></span>
+            ${ratingBadgeHtml}
             ${distBadge}
             ${closedBadge}
           </div>
@@ -1232,7 +1236,7 @@
             <div class="near-mini-title">${escapeHtml(r.name)}</div>
             <div class="near-mini-meta tabular">
               <span class="dist-pill">${escapeHtml(r._distanceShort)}</span>
-              <span style="color:var(--star);font-weight:700;">★ ${escapeHtml(r._ratingFmt)}</span>
+              <span style="color:var(--star);font-weight:700;">${Number(r.rating) > 0 ? `★ ${escapeHtml(r._ratingFmt)}` : "Mới thêm"}</span>
               <span>${escapeHtml(r.district)}</span>
             </div>
             <div class="near-mini-price tabular">${escapeHtml(r._cleanPrice)}</div>
@@ -1411,8 +1415,10 @@
             <div class="modal-tags">
               <span class="meta-tag">${escapeHtml(r.district)}</span>
               <span class="meta-tag">${escapeHtml(r._vibeLabel)}</span>
-              <span class="meta-tag star tabular">★ ${escapeHtml(r._ratingFmt)} (${escapeHtml(r._reviewCountFmt)})</span>
-              ${r.verifiedGmaps ? `<span class="meta-tag verified">Place ID Maps</span>` : ""}
+              ${Number(r.rating) > 0
+                ? `<span class="meta-tag star tabular">★ ${escapeHtml(r._ratingFmt)} (${escapeHtml(r._reviewCountFmt)})</span>`
+                : `<span class="meta-tag">Mới đồng bộ · Xem sao trên Maps</span>`}
+              ${r.verifiedGmaps ? `<span class="meta-tag verified">Place ID Maps</span>` : r.verifiedOsm ? `<span class="meta-tag verified">Xác minh OSM</span>` : ""}
             </div>
             <div><strong>Địa chỉ:</strong> ${escapeHtml(r.address)}</div>
             <div><strong>Mức giá:</strong> <span class="tabular" style="color:var(--price);font-weight:700;">${escapeHtml(r.priceRange)}</span></div>
