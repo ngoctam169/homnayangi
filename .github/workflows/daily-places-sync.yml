@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       batch_size:
-        description: 'Số quán kiểm tra mỗi lượt (mặc định 12)'
+        description: 'Số quán kiểm tra mỗi lượt (mặc định 20)'
         required: false
-        default: '12'
+        default: '20'
       max_new:
-        description: 'Số quán date mới tối đa thêm mỗi lượt (mặc định 2)'
+        description: 'Số quán mới tối đa bổ sung mỗi lượt (mặc định 8)'
         required: false
-        default: '2'
+        default: '8'
       discover_district:
-        description: 'Chỉ định quận cần tìm quán mới (để trống = xoay vòng 16 khu vực)'
+        description: 'Chỉ định quận cần tìm quán mới (để trống = xoay vòng 19 khu vực)'
         required: false
         default: ''
       dry_run:
@@ -49,8 +49,8 @@ jobs:
       - name: Run daily date spots sync (Google Places or Free OpenStreetMap)
         env:
           GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
-          SYNC_BATCH_SIZE: ${{ inputs.batch_size || '12' }}
-          SYNC_MAX_NEW: ${{ inputs.max_new || '2' }}
+          SYNC_BATCH_SIZE: ${{ inputs.batch_size || '20' }}
+          SYNC_MAX_NEW: ${{ inputs.max_new || '8' }}
           SYNC_DISCOVER_DISTRICT: ${{ inputs.discover_district || '' }}
           SYNC_DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: node scripts/daily-places-sync.mjs

@@ -20,34 +20,39 @@ const NOMINATIM_DELAY_MS = Math.max(0, Number(process.env.OSM_DELAY_MS ?? 1100))
 
 const API_KEY = (process.env.GOOGLE_PLACES_API_KEY || '').trim();
 const SYNC_ENGINE = (process.env.SYNC_ENGINE || (API_KEY ? 'google-places' : 'osm-free')).trim();
-const BATCH_SIZE = Math.max(1, Math.min(40, Number(process.env.SYNC_BATCH_SIZE) || (SYNC_ENGINE === 'osm-free' ? 12 : 15)));
-const MAX_NEW_PER_RUN = Math.max(0, Math.min(5, Number(process.env.SYNC_MAX_NEW) || 2));
+const BATCH_SIZE = Math.max(1, Math.min(50, Number(process.env.SYNC_BATCH_SIZE) || (SYNC_ENGINE === 'osm-free' ? 20 : 15)));
+const MAX_NEW_PER_RUN = Math.max(0, Math.min(15, Number(process.env.SYNC_MAX_NEW) || (SYNC_ENGINE === 'osm-free' ? 8 : 2)));
 const MAX_BILLABLE_CALLS = Math.max(1, Math.min(50, Number(process.env.SYNC_MAX_CALLS) || 20));
 const DRY_RUN = process.env.SYNC_DRY_RUN === 'true' || process.argv.includes('--dry-run');
 const FORCED_DISTRICT = (process.env.SYNC_DISCOVER_DISTRICT || '').trim();
 
 export const ROTATING_DISTRICTS = [
   { name: 'Quận 1', slug: 'quan-1', lat: 10.7757, lng: 106.7004, query: 'nhà hàng hẹn hò bistro steak ốc ngon Quận 1 TP.HCM' },
-  { name: 'Quận 3', slug: 'quan-3', lat: 10.7812, lng: 106.6889, query: 'nhà hàng hẹn hò bistro beefsteak pasta Quận 3 TP.HCM' },
-  { name: 'Quận 4', slug: 'quan-4', lat: 10.7615, lng: 106.7025, query: 'quán ốc ngon sushi bistro hẹn hò Quận 4 TP.HCM' },
-  { name: 'Quận 5', slug: 'quan-5', lat: 10.7545, lng: 106.6665, query: 'nhà hàng dimsum lẩu hẹn hò ấm cúng Quận 5 TP.HCM' },
-  { name: 'Quận 6', slug: 'quan-6', lat: 10.7478, lng: 106.6388, query: 'nhà hàng dimsum sushi chay hẹn hò Quận 6 TP.HCM' },
+  { name: 'Quận 3', slug: 'quan-3', lat: 10.7812, lng: 106.6889, query: 'nhà hàng hẹn hò bistro beefsteak pasta hủ tiếu Quận 3 TP.HCM' },
+  { name: 'Quận 4', slug: 'quan-4', lat: 10.7615, lng: 106.7025, query: 'quán ốc ngon nướng sushi bistro hẹn hò Quận 4 TP.HCM' },
+  { name: 'Quận 5', slug: 'quan-5', lat: 10.7545, lng: 106.6665, query: 'nhà hàng dimsum lẩu hủ tiếu cơm gà hẹn hò Quận 5 TP.HCM' },
+  { name: 'Quận 6', slug: 'quan-6', lat: 10.7478, lng: 106.6388, query: 'nhà hàng dimsum sushi nướng chay hẹn hò Quận 6 TP.HCM' },
   { name: 'Quận 7', slug: 'quan-7', lat: 10.7315, lng: 106.7155, query: 'nhà hàng hẹn hò Phú Mỹ Hưng steak bistro nướng hàn Quận 7 TP.HCM' },
-  { name: 'Quận 10', slug: 'quan-10', lat: 10.7712, lng: 106.6695, query: 'nhà hàng hẹn hò gà rán hàn quốc steak lẩu ốc Quận 10 TP.HCM' },
-  { name: 'Quận 11', slug: 'quan-11', lat: 10.7635, lng: 106.6525, query: 'nhà hàng dimsum lẩu nướng hẹn hò Quận 11 TP.HCM' },
+  { name: 'Quận 8', slug: 'quan-8', lat: 10.7365, lng: 106.6625, query: 'quán ăn ngon lẩu nướng ốc hủ tiếu Quận 8 TP.HCM' },
+  { name: 'Quận 10', slug: 'quan-10', lat: 10.7712, lng: 106.6695, query: 'nhà hàng hẹn hò gà rán hàn quốc steak lẩu ốc nướng Quận 10 TP.HCM' },
+  { name: 'Quận 11', slug: 'quan-11', lat: 10.7635, lng: 106.6525, query: 'nhà hàng dimsum sủi cảo lẩu nướng hẹn hò Quận 11 TP.HCM' },
+  { name: 'Quận 12', slug: 'quan-12', lat: 10.8635, lng: 106.6455, query: 'quán ăn ngon gà nướng lẩu nướng ốc cafe Quận 12 TP.HCM' },
   { name: 'Bình Thạnh', slug: 'binh-thanh', lat: 10.8032, lng: 106.7128, query: 'nhà hàng hẹn hò sushi nướng đồ hàn rooftop Quận Bình Thạnh TP.HCM' },
   { name: 'Phú Nhuận', slug: 'phu-nhuan', lat: 10.7992, lng: 106.6845, query: 'nhà hàng hẹn hò steak sushi dimsum rooftop Quận Phú Nhuận TP.HCM' },
-  { name: 'Gò Vấp', slug: 'go-vap', lat: 10.8315, lng: 106.6712, query: 'nhà hàng hẹn hò steak nướng chill bánh mì chảo Quận Gò Vấp TP.HCM' },
-  { name: 'Tân Bình', slug: 'tan-binh', lat: 10.7995, lng: 106.6535, query: 'nhà hàng hẹn hò sushi nướng lẩu bistro Quận Tân Bình TP.HCM' },
+  { name: 'Gò Vấp', slug: 'go-vap', lat: 10.8315, lng: 106.6712, query: 'nhà hàng hẹn hò steak tiệm nướng chill bánh mì chảo Quận Gò Vấp TP.HCM' },
+  { name: 'Tân Bình', slug: 'tan-binh', lat: 10.7995, lng: 106.6535, query: 'nhà hàng hẹn hò sushi nướng lẩu bún bò mì quảng Quận Tân Bình TP.HCM' },
   { name: 'Tân Phú', slug: 'tan-phu', lat: 10.7935, lng: 106.6255, query: 'nhà hàng hẹn hò nướng lẩu steak Quận Tân Phú TP.HCM' },
   { name: 'Bình Tân', slug: 'binh-tan', lat: 10.7475, lng: 106.6125, query: 'nhà hàng hẹn hò khu Tên Lửa sushi lẩu nướng Quận Bình Tân TP.HCM' },
   { name: 'Thảo Điền', slug: 'thao-dien', lat: 10.8045, lng: 106.7345, query: 'nhà hàng hẹn hò lãng mạn bistro wine bar ven sông Thảo Điền TP.HCM' },
   { name: 'Thủ Đức', slug: 'thu-duc', lat: 10.8295, lng: 106.7425, query: 'nhà hàng hẹn hò Gigamall Estella Place lẩu nướng cafe TP. Thủ Đức TP.HCM' },
+  { name: 'Trung Sơn', slug: 'trung-son', lat: 10.7335, lng: 106.6895, query: 'quán ăn ngon steak lẩu nướng ốc cafe KDC Trung Sơn TP.HCM' },
 ];
 
 const OSM_DISCOVERY_KEYWORDS = [
-  'steak', 'bistro', 'sushi', 'ramen', 'pizza', 'pasta',
-  'bbq', 'dimsum', 'thai', 'hotpot', 'bakery', 'lẩu', 'nướng', 'bánh mì chảo', 'ốc', 'hủ tiếu', 'tiệm nướng', 'rooftop',
+  'phở', 'bún bò', 'hủ tiếu', 'cơm tấm', 'bánh mì', 'bánh xèo', 'bánh cuốn', 'bánh canh',
+  'bún đậu', 'bún chả', 'bún riêu', 'mì quảng', 'ốc', 'hải sản', 'lẩu', 'nướng',
+  'tiệm nướng', 'bò né', 'bbq', 'steak', 'bistro', 'pizza', 'pasta', 'burger',
+  'sushi', 'ramen', 'dimsum', 'thai', 'korean', 'chay', 'chè', 'bakery', 'rooftop', 'cocktail',
 ];
 
 export const BUCKET_SLUGS = Object.fromEntries(ROTATING_DISTRICTS.map((d) => [d.name, d.slug]));
@@ -55,7 +60,7 @@ export const BUCKET_SLUGS = Object.fromEntries(ROTATING_DISTRICTS.map((d) => [d.
 const NON_DATE_BLOCKLIST =
   /\b(cơm bình dân|cơm văn phòng|cơm tấm bình dân|cơm trưa|căn tin|canteen|quán nhậu|bia hơi|lẩu dê|vú dê|kfc|lotteria|jollibee|mcdonald|burger king|domino|pizza hut|popeyes|texas chicken|trà sữa mang đi|cà phê mang đi|highlands|phúc long|trung nguyên|passio|circle k|gs25|familymart|7-eleven|winmart|bách hóa xanh|79k)\b/i;
 
-const GENERIC_NAME_RE = /^(restaurant|cafe|café|coffee|quán ăn|nhà hàng|quán cafe|quán cà phê|cà phê|tiệm ăn|bar|pub|kitchen|food)$/i;
+const GENERIC_NAME_RE = /^(restaurant|cafe|café|coffee|quán ăn|nhà hàng|quán cafe|quán cà phê|cà phê|tiệm ăn|bar|pub|kitchen|food|bánh canh cua|bánh canh|hủ tiếu|hủ tiếu nam vang|phở|phở bò|bún bò|bún bò huế|cơm tấm|bánh mì|bún riêu|lẩu|quán nướng|quán ốc)$/i;
 
 const CUISINE_IMG_POOLS = {
   steak: [
@@ -187,6 +192,7 @@ export function cleanFormattedAddress(addr) {
 export function detectDistrictFromAddress(address) {
   const s = normalizeText(address);
   if (/thảo điền/i.test(s)) return 'Thảo Điền';
+  if (/trung sơn/i.test(s)) return 'Trung Sơn';
   const explicit = [
     ['Quận 1', /quận 1\b|q\.?\s*1\b|district 1\b/i],
     ['Quận 3', /quận 3\b|q\.?\s*3\b|district 3\b/i],
@@ -194,8 +200,10 @@ export function detectDistrictFromAddress(address) {
     ['Quận 5', /quận 5\b|q\.?\s*5\b|district 5\b/i],
     ['Quận 6', /quận 6\b|q\.?\s*6\b|district 6\b/i],
     ['Quận 7', /quận 7\b|q\.?\s*7\b|district 7\b/i],
+    ['Quận 8', /quận 8\b|q\.?\s*8\b|district 8\b/i],
     ['Quận 10', /quận 10\b|q\.?\s*10\b|district 10\b/i],
     ['Quận 11', /quận 11\b|q\.?\s*11\b|district 11\b/i],
+    ['Quận 12', /quận 12\b|q\.?\s*12\b|district 12\b/i],
     ['Bình Thạnh', /bình thạnh/i],
     ['Phú Nhuận', /phú nhuận/i],
     ['Gò Vấp', /gò vấp/i],
@@ -214,8 +222,10 @@ export function detectDistrictFromAddress(address) {
     ['Quận 5', /phường chợ quán|phường an đông|phường chợ lớn/i],
     ['Quận 6', /phường bình tây|phường bình tiên|phường bình phú|phường phú lâm/i],
     ['Quận 7', /phường tân thuận|phường phú thuận|phường tân mỹ|phường tân hưng|phường tân phong|phường tân kiểng/i],
+    ['Quận 8', /phường chánh hưng|phường bình đông|phường phú định/i],
     ['Quận 10', /phường diên hồng|phường vườn lài|phường hòa hưng/i],
     ['Quận 11', /phường minh phụng|phường bình thới|phường hòa bình|phường phú thọ\b/i],
+    ['Quận 12', /phường đông hưng thuận|phường trung mỹ tây|phường tân thới hiệp|phường thới an|phường an phú đông|phường hiệp thành|phường thạnh lộc|phường tân chánh hiệp/i],
     ['Bình Thạnh', /phường gia định|phường bình lợi trung|phường thạnh mỹ tây|phường bình quới/i],
     ['Phú Nhuận', /phường đức nhuận|phường cầu kiệu/i],
     ['Gò Vấp', /phường hạnh thông|phường an nhơn|phường thông tây hội|phường an hội/i],
@@ -261,13 +271,13 @@ export function isDateWorthyCandidate(name, address) {
 
 export function inferDateVibe(name, cuisineHint = '') {
   const n = normalizeText(`${name} ${cuisineHint}`);
-  if (/ốc |hủ tiếu|bánh mì chảo|bò né|bít tết 100g|beefsteak 100g|nướng ngói|tiệm nướng|xiên nướng|bò nướng|gà nướng|vỉa hè|hẻm/i.test(n)) {
+  if (/ốc |hủ tiếu|phở|bún bò|bún riêu|bún mắm|bún chả|bún thịt nướng|bún mọc|cơm tấm|bánh mì|bánh cuốn|bánh ướt|bánh canh|bánh xèo|bột chiên|phá lấu|bò kho|súp cua|sủi cảo|bò né|bít tết 100g|beefsteak 100g|nướng ngói|tiệm nướng|xiên nướng|bò nướng|gà nướng|chè |vỉa hè|hẻm/i.test(n)) {
     return 'via-he';
   }
-  if (/wine|bistro|steak|beefsteak|pasta|mì ý|italian|pizza|french|pháp|rooftop|lounge|bar|burger|fine_dining|fine dining|buffet hải sản|premier|brunch/i.test(n)) {
+  if (/wine|bistro|steak|beefsteak|pasta|mì ý|italian|pizza|french|pháp|rooftop|lounge|cocktail|speakeasy|bar|burger|fine_dining|fine dining|buffet hải sản|premier|brunch/i.test(n)) {
     return 'lang-man';
   }
-  if (/cafe|café|coffee|cà phê|bakery|bakeshop|bingsu|matcha|dessert|patisserie|bánh ngọt|bánh kem|tiệm trà/i.test(n)) {
+  if (/cafe|café|coffee|cà phê|bakery|bakeshop|bingsu|matcha|dessert|patisserie|bánh ngọt|bánh kem|tiệm trà|kem bơ|tàu hũ/i.test(n)) {
     return 'cafe-banh';
   }
   if (/sushi|sashimi|izakaya|yakiniku|omakase|ramen|udon|japanese|shabu|bbq|nướng|korea|korean|hàn quốc|gogi|king bbq|yakimono|tasaki|kichi/i.test(n)) {
@@ -279,9 +289,23 @@ export function inferDateVibe(name, cuisineHint = '') {
 export function inferDateCategory(name, vibe, cuisineHint = '') {
   const n = normalizeText(`${name} ${cuisineHint}`);
   if (/ốc /i.test(n)) return 'Ốc Ngon Sài Gòn';
-  if (/bánh mì chảo|bò né/i.test(n)) return 'Bánh Mì Chảo & Bít Tết';
-  if (/nướng ngói/i.test(n)) return 'Nướng Ngói Vỉa Hè';
+  if (/hủ tiếu/i.test(n)) return 'Hủ Tiếu Ngon Sài Gòn';
+  if (/phở/i.test(n)) return 'Phở Ngon Sài Gòn';
+  if (/bún bò/i.test(n)) return 'Bún Bò Huế';
+  if (/bún đậu/i.test(n)) return 'Bún Đậu Mắm Tôm';
+  if (/bún chả/i.test(n)) return 'Bún Chả Hà Nội';
+  if (/bún riêu|bún mắm|bún mọc|bún thịt nướng|bún quậy/i.test(n)) return 'Bún Ngon Sài Gòn';
+  if (/mì quảng/i.test(n)) return 'Mì Quảng Miền Trung';
+  if (/bánh canh/i.test(n)) return 'Bánh Canh Cua · Ghẹ';
+  if (/cơm tấm/i.test(n)) return 'Cơm Tấm Sườn Nướng';
+  if (/bánh cuốn|bánh ướt/i.test(n)) return 'Bánh Cuốn · Bánh Ướt';
+  if (/bánh xèo|bánh khọt/i.test(n)) return 'Bánh Xèo · Bánh Khọt';
+  if (/bánh mì chảo|bò né/i.test(n)) return 'Bánh Mì Chảo & Bò Né';
+  if (/bánh mì/i.test(n)) return 'Bánh Mì Sài Gòn';
+  if (/phá lấu|bò kho|bột chiên|súp cua/i.test(n)) return 'Ăn Vặt & Món Nóng Sài Gòn';
+  if (/nướng ngói|tiệm nướng|xiên nướng|bò nướng|gà nướng/i.test(n)) return 'Quán Nướng Sài Gòn';
   if (/steak|beefsteak|bít tết/i.test(n)) return 'Steak & Món Âu';
+  if (/cocktail|speakeasy/i.test(n)) return 'Cocktail Bar Hẹn Hò';
   if (/wine|bistro/i.test(n)) return 'Wine Bar & Bistro';
   if (/pizza/i.test(n)) return 'Pizza & Ẩm thực Ý';
   if (/pasta|mì ý|italian/i.test(n)) return 'Ẩm thực Ý & Pasta';
@@ -291,11 +315,12 @@ export function inferDateCategory(name, vibe, cuisineHint = '') {
   if (/izakaya/i.test(n)) return 'Izakaya Nhật Bản';
   if (/bbq|nướng|yakiniku/i.test(n)) return 'Nướng BBQ & Lẩu';
   if (/korean|hàn quốc/i.test(n)) return 'Ẩm thực Hàn Quốc';
-  if (/dimsum|quảng đông|trung hoa|chinese/i.test(n)) return 'Dimsum & Ẩm thực Trung Hoa';
+  if (/dimsum|sủi cảo|quảng đông|trung hoa|chinese/i.test(n)) return 'Dimsum & Ẩm thực Hoa';
   if (/thái|thai/i.test(n)) return 'Ẩm thực Thái hiện đại';
+  if (/ấn độ|indian|tandoor/i.test(n)) return 'Ẩm thực Ấn Độ';
   if (/chay|vegetarian|vegan/i.test(n)) return 'Ẩm thực Chay tinh tế';
   if (/lẩu|hotpot|shabu/i.test(n)) return 'Nhà hàng Lẩu';
-  if (/bakery|bakeshop|bánh|dessert|bingsu/i.test(n)) return 'Tiệm bánh & Tráng miệng';
+  if (/chè |kem |tàu hũ|bakery|bakeshop|bánh|dessert|bingsu/i.test(n)) return 'Tráng miệng & Tiệm bánh';
   if (/cafe|café|coffee|cà phê|matcha|trà/i.test(n)) return 'Cafe & Trà hẹn hò';
   if (vibe === 'lang-man') return 'Nhà hàng Âu & Hẹn hò';
   if (vibe === 'via-he') return 'Quán ngon vỉa hè';
@@ -590,10 +615,34 @@ async function lookupNominatimOsmId(osmTypedId) {
 async function searchPhotonDistrictSpots(districtConfig, keyword, osmTag) {
   const q = `${keyword} Ho Chi Minh`;
   const url = `${PHOTON_API_BASE}/api/?q=${encodeURIComponent(q)}&lat=${districtConfig.lat}&lon=${districtConfig.lng}&osm_tag=${encodeURIComponent(osmTag)}&limit=15`;
-  const data = await fetchJson(url, {
-    headers: { 'User-Agent': OSM_USER_AGENT },
-  });
-  return Array.isArray(data?.features) ? data.features : [];
+  try {
+    const data = await fetchJson(url, {
+      headers: { 'User-Agent': OSM_USER_AGENT },
+    });
+    const feats = Array.isArray(data?.features) ? data.features : [];
+    if (feats.length) {
+      await sleep(500);
+      return feats;
+    }
+  } catch (_) {}
+
+  // Automatic fallback to Nominatim search if Photon temporarily rate-limits or returns empty
+  const nom = await searchNominatimVenue(`${keyword} ${districtConfig.name} Ho Chi Minh`);
+  await sleep(NOMINATIM_DELAY_MS);
+  return nom
+    .filter((x) => x.category === 'amenity' && ['restaurant', 'cafe'].includes(x.type) && x.name)
+    .map((x) => ({
+      geometry: { coordinates: [Number(x.lon), Number(x.lat)] },
+      properties: {
+        name: x.name,
+        housenumber: x.address?.house_number || '',
+        street: x.address?.road || '',
+        district: x.address?.city_district || x.address?.suburb || '',
+        locality: x.address?.quarter || '',
+        osm_type: x.osm_type,
+        osm_id: x.osm_id,
+      },
+    }));
 }
 
 function mergeReviewsIntoDetail(detail, incomingReviews) {
@@ -806,14 +855,13 @@ async function runOsmFreeSync({
     const knownNameDistrict = new Set(restaurants.map((r) => `${normalizeText(r.name)}|${r.district.toLowerCase()}`));
     const knownOsmIds = new Set(Object.values(state.osmIdById || {}));
     const kwIdx = state.keywordCursor % OSM_DISCOVERY_KEYWORDS.length;
-    const keywordsToTry = [
-      OSM_DISCOVERY_KEYWORDS[kwIdx],
-      OSM_DISCOVERY_KEYWORDS[(kwIdx + 1) % OSM_DISCOVERY_KEYWORDS.length],
-    ];
+    const keywordsToTry = [0, 1, 2, 3, 4].map(
+      (offset) => OSM_DISCOVERY_KEYWORDS[(kwIdx + offset) % OSM_DISCOVERY_KEYWORDS.length]
+    );
 
     for (const kw of keywordsToTry) {
       if (addedRows.length >= MAX_NEW_PER_RUN) break;
-      const tag = /cafe|bakery|rooftop/i.test(kw) ? 'amenity:cafe' : 'amenity:restaurant';
+      const tag = /cafe|bakery|rooftop|chè|cocktail/i.test(kw) ? 'amenity:cafe' : 'amenity:restaurant';
       let features = [];
       try {
         features = await searchPhotonDistrictSpots(districtConfig, kw, tag);
@@ -950,7 +998,7 @@ async function runOsmFreeSync({
         });
       }
     }
-    state.keywordCursor = (state.keywordCursor + 2) % OSM_DISCOVERY_KEYWORDS.length;
+    state.keywordCursor = (state.keywordCursor + 5) % OSM_DISCOVERY_KEYWORDS.length;
   }
 }
 
