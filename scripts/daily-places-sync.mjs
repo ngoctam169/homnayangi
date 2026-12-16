@@ -47,7 +47,7 @@ export const ROTATING_DISTRICTS = [
 
 const OSM_DISCOVERY_KEYWORDS = [
   'steak', 'bistro', 'sushi', 'ramen', 'pizza', 'pasta',
-  'bbq', 'dimsum', 'thai', 'hotpot', 'bakery', 'lẩu', 'nướng', 'bánh mì chảo', 'ốc', 'rooftop',
+  'bbq', 'dimsum', 'thai', 'hotpot', 'bakery', 'lẩu', 'nướng', 'bánh mì chảo', 'ốc', 'hủ tiếu', 'tiệm nướng', 'rooftop',
 ];
 
 export const BUCKET_SLUGS = Object.fromEntries(ROTATING_DISTRICTS.map((d) => [d.name, d.slug]));
@@ -261,7 +261,7 @@ export function isDateWorthyCandidate(name, address) {
 
 export function inferDateVibe(name, cuisineHint = '') {
   const n = normalizeText(`${name} ${cuisineHint}`);
-  if (/ốc |bánh mì chảo|bò né|bít tết 100g|beefsteak 100g|nướng ngói|vỉa hè|hẻm/i.test(n)) {
+  if (/ốc |hủ tiếu|bánh mì chảo|bò né|bít tết 100g|beefsteak 100g|nướng ngói|tiệm nướng|xiên nướng|bò nướng|gà nướng|vỉa hè|hẻm/i.test(n)) {
     return 'via-he';
   }
   if (/wine|bistro|steak|beefsteak|pasta|mì ý|italian|pizza|french|pháp|rooftop|lounge|bar|burger|fine_dining|fine dining|buffet hải sản|premier|brunch/i.test(n)) {
