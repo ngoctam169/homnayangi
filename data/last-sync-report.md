@@ -1,18 +1,17 @@
-## Báo cáo đồng bộ quán đi date hằng ngày (2026-12-18)
+## Báo cáo đồng bộ quán đi date hằng ngày (2026-12-19)
 
 - **Nguồn đồng bộ:** OpenStreetMap Free Auto-Sync (Photon + Nominatim · Không cần API Key)
-- **Đã kiểm tra:** 20 quán · **Cập nhật:** 0 · **Đổi địa chỉ:** 0 · **Quán mới:** 7 · **Đóng cửa:** 0 · **Lỗi bỏ qua:** 0
-- **Khu vực quét quán mới hôm nay:** Quận 4
+- **Đã kiểm tra:** 20 quán · **Cập nhật:** 0 · **Đổi địa chỉ:** 0 · **Quán mới:** 6 · **Đóng cửa:** 0 · **Lỗi bỏ qua:** 0
+- **Khu vực quét quán mới hôm nay:** Quận 5
 - **Chi phí API:** 0đ (Miễn phí hoàn toàn qua OpenStreetMap Photon + Nominatim)
 
 ### Quán đi date mới vừa bổ sung tự động
 
 | Tên quán | Khu vực | Nguồn | Địa chỉ |
 | :--- | :--- | :--- | :--- |
-| Bánh Canh Cua 87 | Quận 1 | OSM Verified | 87 Trần Khắc Chân, Phường Tân Định, Quận 1, TP.HCM |
-| Bún Đậu 3 Nàng | Quận 7 | OSM Verified | 1B Đường số 10, Phường Tân Mỹ, Quận 7, TP.HCM |
-| Quán Bún Đậu Nhà Tôi | Quận 10 | OSM Verified | 196 Đường Nguyễn Tri Phương, Phường Vườn Lài, Quận 10, TP.HCM |
-| Đậu Homemade - Bún đậu mắm tôm | Bình Thạnh | OSM Verified | 25 Gia Định Phan Xích Long, Phường Gia Định, Bình Thạnh, TP.HCM |
-| Ô Bun Cha | Quận 7 | OSM Verified | 45 Phan Khiêm Ích, Phường Tân Hưng, Quận 7, TP.HCM |
-| Bún Cá Châu Đốc Bà Bảy | Phú Nhuận | OSM Verified | 25 Hoa Huệ, Phường Cầu Kiệu, Phú Nhuận, TP.HCM |
-| Mì Quảng Hai Chị Em | Quận 10 | OSM Verified | 60 Thành Thái, Phường Diên Hồng, Quận 10, TP.HCM |
+| Ốc Singapore - Hải Sản Bình Dân | Quận 1 | OSM Verified | 144 Cô Giang, Phường Cầu Ông Lãnh, Quận 1, TP.HCM |
+| Buffet Lẩu Rau Nấm: Rau Mộc | Tân Phú | OSM Verified | 52 Đường Lương Minh Nguyệt, Phường Phú Thạnh, Tân Phú, TP.HCM |
+| Quán Lẩu Bàu Sen | Quận 5 | OSM Verified | 132 Đường Lê Hồng Phong, Phường Chợ Quán, Quận 5, TP.HCM |
+| Nhà Hàn 3T Quán Nướng | Quận 1 | OSM Verified | 29 Tôn Thất Thiệp, Phường Sài Gòn, Quận 1, TP.HCM |
+| Bún thịt nướng Kiều Bảo | Quận 1 | OSM Verified | 139 Đường Đề Thám, Phường Cầu Ông Lãnh, Quận 1, TP.HCM |
+| Quán Nướng Bơ | Quận 4 | OSM Verified | 128 Đường Vĩnh Khánh, Phường Khánh Hội, Quận 4, TP.HCM |
