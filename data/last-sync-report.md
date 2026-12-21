@@ -1,14 +1,24 @@
-## Báo cáo đồng bộ quán đi date hằng ngày (2026-12-20)
+## Báo cáo đồng bộ quán đi date hằng ngày (2026-12-21)
 
 - **Nguồn đồng bộ:** OpenStreetMap Free Auto-Sync (Photon + Nominatim · Không cần API Key)
-- **Đã kiểm tra:** 20 quán · **Cập nhật:** 0 · **Đổi địa chỉ:** 0 · **Quán mới:** 3 · **Đóng cửa:** 0 · **Lỗi bỏ qua:** 0
-- **Khu vực quét quán mới hôm nay:** Quận 6
+- **Đã kiểm tra:** 20 quán · **Cập nhật:** 1 · **Đổi địa chỉ:** 1 · **Quán mới:** 1 · **Đóng cửa:** 0 · **Lỗi bỏ qua:** 0
+- **Khu vực quét quán mới hôm nay:** Quận 7
 - **Chi phí API:** 0đ (Miễn phí hoàn toàn qua OpenStreetMap Photon + Nominatim)
+
+### Cảnh báo quán ĐÃ ĐỔI ĐỊA CHỈ
+
+| Quán | Địa chỉ cũ | Địa chỉ mới |
+| :--- | :--- | :--- |
+| 48 Bistro | 52 Lê Thị Riêng, Phường Bến Thành, Quận 1, TP.HCM | 52 Đường Lê Thị Riêng, Quận 1, TP.HCM |
 
 ### Quán đi date mới vừa bổ sung tự động
 
 | Tên quán | Khu vực | Nguồn | Địa chỉ |
 | :--- | :--- | :--- | :--- |
-| Bò Né 3 Ngon | Bình Tân | OSM Verified | 187 Đường số 7, Phường An Lạc, Bình Tân, TP.HCM |
-| Nhà Hàng Sky Garden BBQ | Quận 11 | OSM Verified | 624 Đường Lạc Long Quân, Phường Hòa Bình, Quận 11, TP.HCM |
-| King BBQ Buffet | Quận 10 | OSM Verified | 716 Sư Vạn Hạnh, Phường Hòa Hưng, Quận 10, TP.HCM |
+| Wau Burger | Quận 7 | OSM Verified | S46-1 Phạm Văn Nghị, Phường Tân Hưng, Quận 7, TP.HCM |
+
+### Cập nhật dữ liệu quán hiện có
+
+| Quán | Khu vực | Rating / Trạng thái | Lượt đánh giá | Review mới |
+| :--- | :--- | :--- | :--- | :--- |
+| 48 Bistro | Quận 1 | 4.5★ (OSM cập nhật giờ/địa chỉ) | 1960 | +0 |
