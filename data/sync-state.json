@@ -1,7 +1,7 @@
 {
-  "lastRunAt": "2026-12-25T08:14:20.073Z",
-  "districtCursor": 10,
-  "keywordCursor": 13,
+  "lastRunAt": "2026-12-26T07:52:55.740Z",
+  "districtCursor": 11,
+  "keywordCursor": 18,
   "syncedAtById": {
     "cur-q3-beefsteak100g": "2026-12-16T07:48:09.597Z",
     "cmt-gv-2": "2026-12-16T07:48:09.597Z",
@@ -232,7 +232,31 @@
     "cur-q1-cucgach": "2026-12-25T08:14:20.073Z",
     "cur-q1-secretgarden": "2026-12-25T08:14:20.073Z",
     "cur-q3-botoquanmoc": "2026-12-25T08:14:20.073Z",
-    "osm-quan-12-n13773965375": "2026-12-25T08:14:20.073Z"
+    "osm-quan-12-n13773965375": "2026-12-25T08:14:20.073Z",
+    "cur-q10-ocnhu": "2026-12-26T07:52:55.740Z",
+    "cur-q4-octhao": "2026-12-26T07:52:55.740Z",
+    "cur-q10-ocquanganh": "2026-12-26T07:52:55.740Z",
+    "cur-q3-banhmihoama": "2026-12-26T07:52:55.740Z",
+    "cur-q3-banhkhotcoba": "2026-12-26T07:52:55.740Z",
+    "cur-bt-changvang": "2026-12-26T07:52:55.740Z",
+    "cur-bt-trangnon": "2026-12-26T07:52:55.740Z",
+    "cur-pn-rangchieu": "2026-12-26T07:52:55.740Z",
+    "cur-bt-blanklounge": "2026-12-26T07:52:55.740Z",
+    "cur-q1-twilight": "2026-12-26T07:52:55.740Z",
+    "cur-q1-sulbingsu": "2026-12-26T07:52:55.740Z",
+    "cur-q1-khomcoffee": "2026-12-26T07:52:55.740Z",
+    "cur-q3-everyhalf": "2026-12-26T07:52:55.740Z",
+    "cur-q1-cheesecoffee": "2026-12-26T07:52:55.740Z",
+    "cur-q1-katinat": "2026-12-26T07:52:55.740Z",
+    "cur-td-haidilao-gigamall": "2026-12-26T07:52:55.740Z",
+    "cur-td-manwah-gigamall": "2026-12-26T07:52:55.740Z",
+    "cur-td-gogi-gigamall": "2026-12-26T07:52:55.740Z",
+    "cur-td-pizza4ps-gigamall": "2026-12-26T07:52:55.740Z",
+    "cur-td-chang-gigamall": "2026-12-26T07:52:55.740Z",
+    "osm-quan-1-n5324090929": "2026-12-26T07:52:55.740Z",
+    "osm-thu-duc-w589342305": "2026-12-26T07:52:55.740Z",
+    "osm-binh-thanh-n11196010230": "2026-12-26T07:52:55.740Z",
+    "osm-quan-4-w1042838319": "2026-12-26T07:52:55.740Z"
   },
   "placeIdById": {},
   "osmIdById": {
@@ -302,6 +326,14 @@
     "cur-q1-quanbui": "N4676791891",
     "cur-q1-cucgach": "N4707519389",
     "cur-q1-secretgarden": "N5158204822",
-    "osm-quan-12-n13773965375": "N13773965375"
+    "osm-quan-12-n13773965375": "N13773965375",
+    "cur-q3-banhmihoama": "N5312851022",
+    "cur-q3-banhkhotcoba": "N9671375217",
+    "cur-q3-everyhalf": "N14197431167",
+    "cur-q1-katinat": "N9587113812",
+    "osm-quan-1-n5324090929": "N5324090929",
+    "osm-thu-duc-w589342305": "W589342305",
+    "osm-binh-thanh-n11196010230": "N11196010230",
+    "osm-quan-4-w1042838319": "W1042838319"
   }
 }
